@@ -542,7 +542,8 @@ type SuppliedCompliance struct {
 	// Absent on a list read, which fetches identity but does not compute compliance
 	// documents per market. Absent and empty mean different things: absent says the
 	// documents were not fetched; empty says the market has been given none.
-	Documents []SuppliedDocument `json:"documents" api:"nullable"`
+	Documents   []SuppliedDocument `json:"documents" api:"nullable"`
+	ExtraFields map[string]any     `json:"" api:"extrafields"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Brand       respjson.Field
