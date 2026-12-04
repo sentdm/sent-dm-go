@@ -219,6 +219,12 @@ type ComplianceRequirement struct {
 	Notes string `json:"notes" api:"nullable"`
 	// Accepted values, when the type is an enum or a constrained array.
 	Options []string `json:"options" api:"nullable"`
+	// Regular expression the value must match, where the market sets one. Matched
+	// against the trimmed value; a number is matched as written.
+	Pattern string `json:"pattern" api:"nullable"`
+	// What a value that does not match pattern is refused with, where the market words
+	// it.
+	PatternMessage string `json:"pattern_message" api:"nullable"`
 	// Whether the market always demands this value.
 	Required bool `json:"required"`
 	// Condition that makes this value required, when it is only required in some cases
@@ -229,21 +235,23 @@ type ComplianceRequirement struct {
 	Type string `json:"type"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Format       respjson.Field
-		ItemFields   respjson.Field
-		Key          respjson.Field
-		Label        respjson.Field
-		MaxItems     respjson.Field
-		MaxLength    respjson.Field
-		MinItems     respjson.Field
-		MinLength    respjson.Field
-		Notes        respjson.Field
-		Options      respjson.Field
-		Required     respjson.Field
-		RequiredWhen respjson.Field
-		Type         respjson.Field
-		ExtraFields  map[string]respjson.Field
-		raw          string
+		Format         respjson.Field
+		ItemFields     respjson.Field
+		Key            respjson.Field
+		Label          respjson.Field
+		MaxItems       respjson.Field
+		MaxLength      respjson.Field
+		MinItems       respjson.Field
+		MinLength      respjson.Field
+		Notes          respjson.Field
+		Options        respjson.Field
+		Pattern        respjson.Field
+		PatternMessage respjson.Field
+		Required       respjson.Field
+		RequiredWhen   respjson.Field
+		Type           respjson.Field
+		ExtraFields    map[string]respjson.Field
+		raw            string
 	} `json:"-"`
 }
 

@@ -295,6 +295,13 @@ type Template struct {
 	// Every mapping site sets it explicitly, and TemplateResponseSchemaTests pins the
 	// field as optional so it cannot be reintroduced.
 	AutoReplyAction string `json:"auto_reply_action" api:"nullable"`
+	// Where the auto-reply applies, with auto_reply_number_type and auto_reply_sender:
+	// the channel (sms, whatsapp, rcs), on sms narrowed to one number type or one of
+	// the account's own numbers. All absent: the whole account. Read-only here; set in
+	// the dashboard.
+	AutoReplyChannel    string `json:"auto_reply_channel" api:"nullable"`
+	AutoReplyNumberType string `json:"auto_reply_number_type" api:"nullable"`
+	AutoReplySender     string `json:"auto_reply_sender" api:"nullable"`
 	// Template category: MARKETING, UTILITY, AUTHENTICATION
 	Category string `json:"category"`
 	// The channels this template's definition can render on, in canonical order: sms,
@@ -335,22 +342,25 @@ type Template struct {
 	Variables []string `json:"variables" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		CustomerID      respjson.Field
-		ID              respjson.Field
-		AutoReplyAction respjson.Field
-		Category        respjson.Field
-		Channels        respjson.Field
-		CreatedAt       respjson.Field
-		Definition      respjson.Field
-		IsPublished     respjson.Field
-		Language        respjson.Field
-		Name            respjson.Field
-		Slug            respjson.Field
-		Status          respjson.Field
-		UpdatedAt       respjson.Field
-		Variables       respjson.Field
-		ExtraFields     map[string]respjson.Field
-		raw             string
+		CustomerID          respjson.Field
+		ID                  respjson.Field
+		AutoReplyAction     respjson.Field
+		AutoReplyChannel    respjson.Field
+		AutoReplyNumberType respjson.Field
+		AutoReplySender     respjson.Field
+		Category            respjson.Field
+		Channels            respjson.Field
+		CreatedAt           respjson.Field
+		Definition          respjson.Field
+		IsPublished         respjson.Field
+		Language            respjson.Field
+		Name                respjson.Field
+		Slug                respjson.Field
+		Status              respjson.Field
+		UpdatedAt           respjson.Field
+		Variables           respjson.Field
+		ExtraFields         map[string]respjson.Field
+		raw                 string
 	} `json:"-"`
 }
 
