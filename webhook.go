@@ -630,6 +630,8 @@ type CallEventPayload struct {
 	AgentID string `json:"agent_id" api:"nullable"`
 	// Always voice.
 	Channel string `json:"channel"`
+	// The currency of price: always USD. Sent with price and omitted without it.
+	Currency string `json:"currency" api:"nullable"`
 	// How long the call lasted. Only on call.completed.
 	DurationSeconds int64 `json:"duration_seconds" api:"nullable"`
 	// inapp, a call routed by the number's callback URL, or agent, a call one of the
@@ -655,6 +657,7 @@ type CallEventPayload struct {
 		AccountID       respjson.Field
 		AgentID         respjson.Field
 		Channel         respjson.Field
+		Currency        respjson.Field
 		DurationSeconds respjson.Field
 		Mode            respjson.Field
 		Number          respjson.Field
@@ -1127,6 +1130,8 @@ type InboundMessageEventPayload struct {
 	AccountID string `json:"account_id" format:"uuid"`
 	// The channel the message arrived on, for example sms or mms.
 	Channel string `json:"channel"`
+	// The currency of price: always USD. Sent with price and omitted without it.
+	Currency string `json:"currency" api:"nullable"`
 	// Attachments the contact sent, present only on channels that carry them (mms
 	// today) and omitted entirely otherwise.
 	//
@@ -1142,6 +1147,8 @@ type InboundMessageEventPayload struct {
 	MessageID string `json:"message_id" format:"uuid"`
 	// Your number in E.164 format, meaning the number the message was addressed to.
 	OutboundNumber string `json:"outbound_number"`
+	// What receiving this message was charged, in USD. Omitted when it cost nothing.
+	Price float64 `json:"price" api:"nullable" format:"decimal"`
 	// The ad the contact tapped to start the conversation, present only on whatsapp
 	// messages sent from a Click to WhatsApp ad and omitted entirely otherwise.
 	//
@@ -1152,6 +1159,9 @@ type InboundMessageEventPayload struct {
 	// particular is not sent for ads shown in WhatsApp Status, so treat every field as
 	// optional.
 	Referral any `json:"referral" api:"nullable"`
+	// The segments Price was charged for: always 1 for a received message. Omitted
+	// with price.
+	Segments int64 `json:"segments" api:"nullable"`
 	// The Sent agent whose conversation this reply arrived in, when the contact is in
 	// one, as on the messages it sent. Absent otherwise.
 	SentAgentID string `json:"sent_agent_id" api:"nullable"`
@@ -1170,10 +1180,13 @@ type InboundMessageEventPayload struct {
 		ReceivedAt     respjson.Field
 		AccountID      respjson.Field
 		Channel        respjson.Field
+		Currency       respjson.Field
 		Media          respjson.Field
 		MessageID      respjson.Field
 		OutboundNumber respjson.Field
+		Price          respjson.Field
 		Referral       respjson.Field
+		Segments       respjson.Field
 		SentAgentID    respjson.Field
 		SentInstanceID respjson.Field
 		Text           respjson.Field
@@ -1430,6 +1443,13 @@ type MessageEventPayload struct {
 	// The channel the message went out on, for example sms or whatsapp. A message that
 	// falls back to another channel reports the channel actually used.
 	Channel string `json:"channel"`
+	// message.charged only: the charge this event reports, stable across a redelivery
+	// of it. A message can be charged more than once (a carrier-reported failure, then
+	// the delivery of the attempt it was rerouted to), and each charge is its own
+	// event with its own charge_id. Omitted on every other sub-type.
+	ChargeID string `json:"charge_id" api:"nullable" format:"uuid"`
+	// The currency of price: always USD. Sent with price and omitted without it.
+	Currency string `json:"currency" api:"nullable"`
 	// The message this event describes. Stable across every event in the message's
 	// lifecycle, so use it to correlate them.
 	MessageID string `json:"message_id" format:"uuid"`
@@ -1440,6 +1460,10 @@ type MessageEventPayload struct {
 	// message_id, so this ties its events back to the message you sent. Always the
 	// first message, however many sends lie between them.
 	ParentMessageID string `json:"parent_message_id" api:"nullable" format:"uuid"`
+	// message.charged only: what the message was charged, in USD, channel cost plus
+	// markup, for every segment. Omitted on every other sub-type, message.delivered
+	// and message.failed included.
+	Price float64 `json:"price" api:"nullable" format:"decimal"`
 	// A human-readable sentence for ReasonCode, for example "The recipient is not
 	// registered on this channel". Omitted whenever reason_code is.
 	Reason string `json:"reason" api:"nullable"`
@@ -1462,6 +1486,9 @@ type MessageEventPayload struct {
 	// before and after. A consumer that recorded a future send from the first event
 	// has what it needs to un-record it from the second. Omitted on every other event.
 	ScheduledAt string `json:"scheduled_at" api:"nullable"`
+	// The SMS segments Price was charged for; 1 on every other channel. Sent with
+	// price and omitted with it or when not known.
+	Segments int64 `json:"segments" api:"nullable"`
 	// The Sent agent (Sent Agents) that sent this message, when one did. Not the RCS
 	// agent_id above: that names the RCS sender agent, this names the autonomous agent
 	// running on the account.
@@ -1484,13 +1511,17 @@ type MessageEventPayload struct {
 		AgentID         respjson.Field
 		Body            respjson.Field
 		Channel         respjson.Field
+		ChargeID        respjson.Field
+		Currency        respjson.Field
 		MessageID       respjson.Field
 		OutboundNumber  respjson.Field
 		ParentMessageID respjson.Field
+		Price           respjson.Field
 		Reason          respjson.Field
 		ReasonCode      respjson.Field
 		ScheduleReason  respjson.Field
 		ScheduledAt     respjson.Field
+		Segments        respjson.Field
 		SentAgentID     respjson.Field
 		SentInstanceID  respjson.Field
 		TemplateID      respjson.Field
@@ -1820,18 +1851,23 @@ type WebhookDeliveryEventDataUnionPayload struct {
 	AccountID     string `json:"account_id"`
 	AgentID       string `json:"agent_id"`
 	// This field is from variant [MessageEventPayload].
-	Body           string `json:"body"`
-	Channel        string `json:"channel"`
+	Body    string `json:"body"`
+	Channel string `json:"channel"`
+	// This field is from variant [MessageEventPayload].
+	ChargeID       string `json:"charge_id"`
+	Currency       string `json:"currency"`
 	MessageID      string `json:"message_id"`
 	OutboundNumber string `json:"outbound_number"`
 	// This field is from variant [MessageEventPayload].
-	ParentMessageID string `json:"parent_message_id"`
-	Reason          string `json:"reason"`
-	ReasonCode      string `json:"reason_code"`
+	ParentMessageID string  `json:"parent_message_id"`
+	Price           float64 `json:"price"`
+	Reason          string  `json:"reason"`
+	ReasonCode      string  `json:"reason_code"`
 	// This field is from variant [MessageEventPayload].
 	ScheduleReason string `json:"schedule_reason"`
 	// This field is from variant [MessageEventPayload].
 	ScheduledAt    string `json:"scheduled_at"`
+	Segments       int64  `json:"segments"`
 	SentAgentID    string `json:"sent_agent_id"`
 	SentInstanceID string `json:"sent_instance_id"`
 	TemplateID     string `json:"template_id"`
@@ -1910,8 +1946,6 @@ type WebhookDeliveryEventDataUnionPayload struct {
 	// This field is from variant [CallEventPayload].
 	Number string `json:"number"`
 	// This field is from variant [CallEventPayload].
-	Price float64 `json:"price"`
-	// This field is from variant [CallEventPayload].
 	RecordingID string `json:"recording_id"`
 	// This field is from variant [AgentEventPayload].
 	EventID string `json:"event_id"`
@@ -1935,13 +1969,17 @@ type WebhookDeliveryEventDataUnionPayload struct {
 		AgentID            respjson.Field
 		Body               respjson.Field
 		Channel            respjson.Field
+		ChargeID           respjson.Field
+		Currency           respjson.Field
 		MessageID          respjson.Field
 		OutboundNumber     respjson.Field
 		ParentMessageID    respjson.Field
+		Price              respjson.Field
 		Reason             respjson.Field
 		ReasonCode         respjson.Field
 		ScheduleReason     respjson.Field
 		ScheduledAt        respjson.Field
+		Segments           respjson.Field
 		SentAgentID        respjson.Field
 		SentInstanceID     respjson.Field
 		TemplateID         respjson.Field
@@ -1985,7 +2023,6 @@ type WebhookDeliveryEventDataUnionPayload struct {
 		DurationSeconds    respjson.Field
 		Mode               respjson.Field
 		Number             respjson.Field
-		Price              respjson.Field
 		RecordingID        respjson.Field
 		EventID            respjson.Field
 		Actor              respjson.Field
