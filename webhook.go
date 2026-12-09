@@ -53,12 +53,11 @@ func NewWebhookService(opts ...option.RequestOption) (r WebhookService) {
 	return
 }
 
-// Creates a new webhook endpoint for the authenticated customer. Every new webhook
-// is version 2: Svix delivers it, signed with the webhook-id, webhook-timestamp
-// and webhook-signature headers, and retries it on its own schedule.
-// webhook_version, sender_profile, retry_count and timeout_seconds are accepted
-// and ignored; an organization's webhook reaches its sender profiles through
-// is_inheritable. The response leaves sender_profile out.
+// Creates a new webhook endpoint for the authenticated customer. Svix delivers it,
+// signed with the webhook-id, webhook-timestamp and webhook-signature headers, and
+// retries it on its own schedule. sender_profile, retry_count and timeout_seconds
+// are accepted and ignored; an organization's webhook reaches its sender profiles
+// through is_inheritable.
 func (r *WebhookService) New(ctx context.Context, params WebhookNewParams, opts ...option.RequestOption) (res *APIResponseWebhook, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -72,8 +71,7 @@ func (r *WebhookService) New(ctx context.Context, params WebhookNewParams, opts 
 	return res, err
 }
 
-// Retrieves a single webhook by ID for the authenticated customer. A version 1
-// webhook includes its sender_profile selection.
+// Retrieves a single webhook by ID for the authenticated customer.
 func (r *WebhookService) Get(ctx context.Context, id string, query WebhookGetParams, opts ...option.RequestOption) (res *APIResponseWebhook, err error) {
 	if !param.IsOmitted(query.XProfileID) {
 		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", query.XProfileID.Value)))
@@ -88,12 +86,9 @@ func (r *WebhookService) Get(ctx context.Context, id string, query WebhookGetPar
 	return res, err
 }
 
-// Updates an existing webhook for the authenticated customer. Its version does not
-// change. sender_profile is accepted and ignored: a webhook reaches sender
-// profiles through is_inheritable, which applies to a version 2 webhook.
-// retry_count and timeout_seconds apply to version 1 only. A version 1 webhook's
-// response returns the sender_profile selection it already has; a version 2
-// webhook's response leaves sender_profile out.
+// Updates an existing webhook for the authenticated customer. sender_profile,
+// retry_count and timeout_seconds are accepted and ignored: a webhook reaches
+// sender profiles through is_inheritable, and Svix retries it on its own schedule.
 func (r *WebhookService) Update(ctx context.Context, id string, params WebhookUpdateParams, opts ...option.RequestOption) (res *APIResponseWebhook, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -111,8 +106,7 @@ func (r *WebhookService) Update(ctx context.Context, id string, params WebhookUp
 	return res, err
 }
 
-// Retrieves a paginated list of webhooks for the authenticated customer. Each
-// version 1 webhook includes its sender_profile selection.
+// Retrieves a paginated list of webhooks for the authenticated customer.
 func (r *WebhookService) List(ctx context.Context, params WebhookListParams, opts ...option.RequestOption) (res *pagination.WebhooksPage[WebhookResponse], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
@@ -133,8 +127,7 @@ func (r *WebhookService) List(ctx context.Context, params WebhookListParams, opt
 	return res, nil
 }
 
-// Retrieves a paginated list of webhooks for the authenticated customer. Each
-// version 1 webhook includes its sender_profile selection.
+// Retrieves a paginated list of webhooks for the authenticated customer.
 func (r *WebhookService) ListAutoPaging(ctx context.Context, params WebhookListParams, opts ...option.RequestOption) *pagination.WebhooksPageAutoPager[WebhookResponse] {
 	return pagination.NewWebhooksPageAutoPager(r.List(ctx, params, opts...))
 }
@@ -167,10 +160,10 @@ func (r *WebhookService) ListEventTypes(ctx context.Context, query WebhookListEv
 }
 
 // Retrieves a paginated list of delivery events for the specified webhook, newest
-// first. If the webhook is cloned onto your sender profiles (version 1) or
-// inheritable by them (version 2, is_inheritable), the list includes their events;
-// read payload.account_id to tell whose event it is. A sender profile may read its
-// organization's inheritable webhook too, and gets the events about itself.
+// first. If the webhook is inheritable by your sender profiles (is_inheritable),
+// the list includes their events; read payload.account_id to tell whose event it
+// is. A sender profile may read its organization's inheritable webhook too, and
+// gets the events about itself.
 func (r *WebhookService) ListEvents(ctx context.Context, id string, params WebhookListEventsParams, opts ...option.RequestOption) (res *pagination.WebhookEventsPage[WebhookDelivery], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
@@ -196,16 +189,15 @@ func (r *WebhookService) ListEvents(ctx context.Context, id string, params Webho
 }
 
 // Retrieves a paginated list of delivery events for the specified webhook, newest
-// first. If the webhook is cloned onto your sender profiles (version 1) or
-// inheritable by them (version 2, is_inheritable), the list includes their events;
-// read payload.account_id to tell whose event it is. A sender profile may read its
-// organization's inheritable webhook too, and gets the events about itself.
+// first. If the webhook is inheritable by your sender profiles (is_inheritable),
+// the list includes their events; read payload.account_id to tell whose event it
+// is. A sender profile may read its organization's inheritable webhook too, and
+// gets the events about itself.
 func (r *WebhookService) ListEventsAutoPaging(ctx context.Context, id string, params WebhookListEventsParams, opts ...option.RequestOption) *pagination.WebhookEventsPageAutoPager[WebhookDelivery] {
 	return pagination.NewWebhookEventsPageAutoPager(r.ListEvents(ctx, id, params, opts...))
 }
 
-// Generates a new signing secret for the specified webhook. A version 1 webhook's
-// old secret stops verifying at once. A version 2 webhook's deliveries are signed
+// Generates a new signing secret for the specified webhook. Deliveries are signed
 // with the new secret at once, and with the old one as well for the next 24 hours,
 // so a receiver can switch over without rejecting any; after that the old secret
 // no longer verifies.
@@ -2111,8 +2103,8 @@ type WebhookResponse struct {
 	// The Sent agent whose events alone this webhook receives; absent on a webhook of
 	// the whole account.
 	AgentID string `json:"agent_id" api:"nullable" format:"uuid"`
-	// Failed attempts since the last success. Version 1 only: always 0 on a version 2
-	// webhook, whose deliveries are in its events (GET /v3/webhooks/{id}/events).
+	// Always 0: a webhook's deliveries are in its events (GET
+	// /v3/webhooks/{id}/events).
 	ConsecutiveFailures int64     `json:"consecutive_failures"`
 	CreatedAt           time.Time `json:"created_at" format:"date-time"`
 	// Which customer owns this — the key's own, or the profile named in x-profile-id.
@@ -2124,27 +2116,19 @@ type WebhookResponse struct {
 	EventTypes   []string            `json:"event_types"`
 	IsActive     bool                `json:"is_active"`
 	// Whether the webhook also receives its organization's sender profiles' events,
-	// and each profile sees it and reads the events about itself. Always false on a
-	// version 1 webhook.
+	// and each profile sees it and reads the events about itself.
 	IsInheritable bool `json:"is_inheritable"`
-	// When the webhook was last attempted. Version 1 only: always null on a version 2
-	// webhook.
+	// Always null: a webhook's deliveries are in its events (GET
+	// /v3/webhooks/{id}/events).
 	LastDeliveryAttemptAt time.Time `json:"last_delivery_attempt_at" api:"nullable" format:"date-time"`
-	// When the webhook last received an event. Version 1 only: always null on a
-	// version 2 webhook.
+	// Always null: a webhook's deliveries are in its events (GET
+	// /v3/webhooks/{id}/events).
 	LastSuccessfulDeliveryAt time.Time `json:"last_successful_delivery_at" api:"nullable" format:"date-time"`
 	RetryCount               int64     `json:"retry_count"`
-	// The events a version 1 webhook's sender profile clones receive, as a response
-	// reports them.
-	//
-	// Its own type, field for field the same as the request's sender_profile. A
-	// response is not a request, whatever it carries.
-	SenderProfile  WebhookSenderProfile `json:"sender_profile" api:"nullable"`
-	SigningSecret  string               `json:"signing_secret" api:"nullable"`
-	TimeoutSeconds int64                `json:"timeout_seconds"`
-	UpdatedAt      time.Time            `json:"updated_at" api:"nullable" format:"date-time"`
-	// Who delivers the webhook: 1 the older delivery, which will be retired, or 2
-	// Svix. A webhook is created as version 2 unless the request asks for 1.
+	SigningSecret            string    `json:"signing_secret" api:"nullable"`
+	TimeoutSeconds           int64     `json:"timeout_seconds"`
+	UpdatedAt                time.Time `json:"updated_at" api:"nullable" format:"date-time"`
+	// Always 2: Svix delivers the webhook.
 	WebhookVersion int64 `json:"webhook_version"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -2162,7 +2146,6 @@ type WebhookResponse struct {
 		LastDeliveryAttemptAt    respjson.Field
 		LastSuccessfulDeliveryAt respjson.Field
 		RetryCount               respjson.Field
-		SenderProfile            respjson.Field
 		SigningSecret            respjson.Field
 		TimeoutSeconds           respjson.Field
 		UpdatedAt                respjson.Field
@@ -2194,32 +2177,8 @@ func (r *WebhookSecret) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// The events a version 1 webhook's sender profile clones receive, as a response
-// reports them.
-//
-// Its own type, field for field the same as the request's sender_profile. A
-// response is not a request, whatever it carries.
-type WebhookSenderProfile struct {
-	EventFilters map[string][]string `json:"event_filters" api:"nullable"`
-	EventTypes   []string            `json:"event_types"`
-	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
-	JSON struct {
-		EventFilters respjson.Field
-		EventTypes   respjson.Field
-		ExtraFields  map[string]respjson.Field
-		raw          string
-	} `json:"-"`
-}
-
-// Returns the unmodified JSON received from the API
-func (r WebhookSenderProfile) RawJSON() string { return r.JSON.raw }
-func (r *WebhookSenderProfile) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// Request-only: the events an organization webhook's sender profile clones
-// receive, one clone per existing and future profile. A version 1 webhook's
-// responses report it as WebhookSenderProfileV3Response.
+// Request-only, accepted and ignored: the selection sender profile copies of a
+// webhook once received.
 type WebhookSenderProfileConfigParam struct {
 	EventFilters map[string][]string `json:"event_filters,omitzero"`
 	EventTypes   []string            `json:"event_types,omitzero"`
@@ -2278,14 +2237,9 @@ type WebhookNewParams struct {
 	// agent events and the messages it sent or received, and is never inheritable:
 	// is_inheritable set with it is refused. Only the account the agent runs on can
 	// set it, and only on a version 2 webhook.
-	AgentID param.Opt[string] `json:"agent_id,omitzero" format:"uuid"`
-	// Accepted and ignored: every new webhook is version 2, delivered by Svix and
-	// signed with the webhook-id, webhook-timestamp and webhook-signature headers. 1
-	// was the older delivery, signed with the X-Webhook-\* headers, which is being
-	// retired.
-	WebhookVersion param.Opt[int64]  `json:"webhook_version,omitzero"`
-	DisplayName    param.Opt[string] `json:"display_name,omitzero"`
-	EndpointURL    param.Opt[string] `json:"endpoint_url,omitzero"`
+	AgentID     param.Opt[string] `json:"agent_id,omitzero" format:"uuid"`
+	DisplayName param.Opt[string] `json:"display_name,omitzero"`
+	EndpointURL param.Opt[string] `json:"endpoint_url,omitzero"`
 	// Also delivers every sender profile's events to this webhook, at the same URL and
 	// with the same signing secret, and lets each profile see the webhook and read the
 	// events about itself. Off by default: the organization's own events only. Only an
@@ -2302,9 +2256,8 @@ type WebhookNewParams struct {
 	XProfileID     param.Opt[string]   `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	EventFilters   map[string][]string `json:"event_filters,omitzero"`
 	EventTypes     []string            `json:"event_types,omitzero"`
-	// Request-only: the events an organization webhook's sender profile clones
-	// receive, one clone per existing and future profile. A version 1 webhook's
-	// responses report it as WebhookSenderProfileV3Response.
+	// Request-only, accepted and ignored: the selection sender profile copies of a
+	// webhook once received.
 	SenderProfile WebhookSenderProfileConfigParam `json:"sender_profile,omitzero"`
 	paramObj
 }
@@ -2338,9 +2291,8 @@ type WebhookUpdateParams struct {
 	XProfileID     param.Opt[string]   `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	EventFilters   map[string][]string `json:"event_filters,omitzero"`
 	EventTypes     []string            `json:"event_types,omitzero"`
-	// Request-only: the events an organization webhook's sender profile clones
-	// receive, one clone per existing and future profile. A version 1 webhook's
-	// responses report it as WebhookSenderProfileV3Response.
+	// Request-only, accepted and ignored: the selection sender profile copies of a
+	// webhook once received.
 	SenderProfile WebhookSenderProfileConfigParam `json:"sender_profile,omitzero"`
 	paramObj
 }
