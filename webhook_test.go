@@ -46,7 +46,6 @@ func TestWebhookNewWithOptionalParams(t *testing.T) {
 			EventTypes: []string{"string"},
 		},
 		TimeoutSeconds: sentdm.Int(30),
-		WebhookVersion: param.Null[int64](),
 		IdempotencyKey: sentdm.String("req_abc123_retry1"),
 		XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 	})
