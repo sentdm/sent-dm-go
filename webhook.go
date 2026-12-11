@@ -53,10 +53,10 @@ func NewWebhookService(opts ...option.RequestOption) (r WebhookService) {
 	return
 }
 
-// Creates a new webhook endpoint for the authenticated customer. Svix delivers it,
-// signed with the webhook-id, webhook-timestamp and webhook-signature headers, and
-// retries it on its own schedule. sender_profile, retry_count and timeout_seconds
-// are accepted and ignored; an organization's webhook reaches its sender profiles
+// Creates a new webhook endpoint for the authenticated customer. Deliveries are
+// signed with the webhook-id, webhook-timestamp and webhook-signature headers and
+// retried on a fixed schedule. sender_profile, retry_count and timeout_seconds are
+// accepted and ignored; an organization's webhook reaches its sender profiles
 // through is_inheritable.
 func (r *WebhookService) New(ctx context.Context, params WebhookNewParams, opts ...option.RequestOption) (res *APIResponseWebhook, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
@@ -88,7 +88,8 @@ func (r *WebhookService) Get(ctx context.Context, id string, query WebhookGetPar
 
 // Updates an existing webhook for the authenticated customer. sender_profile,
 // retry_count and timeout_seconds are accepted and ignored: a webhook reaches
-// sender profiles through is_inheritable, and Svix retries it on its own schedule.
+// sender profiles through is_inheritable, and deliveries are retried on a fixed
+// schedule.
 func (r *WebhookService) Update(ctx context.Context, id string, params WebhookUpdateParams, opts ...option.RequestOption) (res *APIResponseWebhook, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -220,8 +221,8 @@ func (r *WebhookService) RotateSecret(ctx context.Context, id string, params Web
 
 // Sends a test event to the specified webhook endpoint to verify connectivity. A
 // version 1 webhook is tested at once and the answer says whether it was
-// delivered; a version 2 webhook's test is queued with Svix, which delivers it
-// right after, and the answer says it was queued.
+// delivered; a version 2 webhook's test is queued and delivered right after, and
+// the answer says it was queued.
 func (r *WebhookService) Test(ctx context.Context, id string, params WebhookTestParams, opts ...option.RequestOption) (res *APIResponseOfWebhookTest, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -2133,7 +2134,7 @@ type WebhookResponse struct {
 	SigningSecret  string               `json:"signing_secret" api:"nullable"`
 	TimeoutSeconds int64                `json:"timeout_seconds"`
 	UpdatedAt      time.Time            `json:"updated_at" api:"nullable" format:"date-time"`
-	// Always 2: Svix delivers the webhook.
+	// Always 2.
 	WebhookVersion int64 `json:"webhook_version"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -2266,7 +2267,7 @@ type WebhookNewParams struct {
 	// is_inheritable set with it is refused. Only the account the agent runs on can
 	// set it, and only on a version 2 webhook.
 	AgentID param.Opt[string] `json:"agent_id,omitzero" format:"uuid"`
-	// Deprecated and ignored: every webhook is version 2, delivered by Svix.
+	// Deprecated and ignored: every webhook is version 2.
 	WebhookVersion param.Opt[int64]  `json:"webhook_version,omitzero"`
 	DisplayName    param.Opt[string] `json:"display_name,omitzero"`
 	EndpointURL    param.Opt[string] `json:"endpoint_url,omitzero"`
@@ -2275,12 +2276,12 @@ type WebhookNewParams struct {
 	// events about itself. Off by default: the organization's own events only. Only an
 	// organization's version 2 webhook can set it.
 	IsInheritable param.Opt[bool] `json:"is_inheritable,omitzero"`
-	// Accepted and ignored: Svix retries a webhook on its own schedule.
+	// Accepted and ignored: a webhook is retried on a fixed schedule.
 	RetryCount param.Opt[int64] `json:"retry_count,omitzero"`
 	// Sandbox flag - when true, the operation is simulated without side effects Useful
 	// for testing integrations without actual execution
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
-	// Accepted and ignored: the delivery timeout is Svix's.
+	// Accepted and ignored: the delivery timeout is fixed.
 	TimeoutSeconds param.Opt[int64]    `json:"timeout_seconds,omitzero"`
 	IdempotencyKey param.Opt[string]   `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string]   `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
