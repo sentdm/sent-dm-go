@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.54.0](https://github.com/sentdm/sent-dm-go/compare/v0.53.0...v0.54.0) (2026-12-11)
+
+
+### Features
+
+* **api:** sync OpenAPI spec from production ([5f01463](https://github.com/sentdm/sent-dm-go/commit/5f01463e0c7726f7243677b4b1b9ad56cb3fd1a3))
+* **api:** sync OpenAPI spec from production ([394d51c](https://github.com/sentdm/sent-dm-go/commit/394d51c73256ce65591d2bb634dc58ee7be5ce10))
+* **webhooks:** version 1 webhooks are retired; webhook_version is deprecated and ignored, and sender_profile is no longer returned ([4cea758](https://github.com/sentdm/sent-dm-go/commit/4cea758c53553fce452ef88d43d7fb82bf2d8d86))
+
 ## [0.53.0](https://github.com/sentdm/sent-dm-go/compare/v0.52.0...v0.53.0) (2026-11-24)
 
 
