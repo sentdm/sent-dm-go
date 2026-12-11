@@ -1712,22 +1712,24 @@ type WebhookDelivery struct {
 	DeliveryStatus   string    `json:"delivery_status"`
 	ErrorMessage     string    `json:"error_message" api:"nullable"`
 	// The exact event body that was delivered, or attempted, for this record. One of
-	// the six webhook envelopes:
+	// the eight webhook envelopes:
 	//
 	// message — an outbound message changed status. message with event:
 	// message.received — someone replied to you. templates — a template was approved,
 	// rejected, paused or similar. channel — one of your markets moved in provisioning
 	// or compliance. contact — a consent signal: opt-in, opt-out or help. link — a
 	// tracked short link was clicked or a hosted file downloaded, or one expired or
-	// was revoked.
+	// was revoked. call — a phone call changed state or a recording became available.
+	// agent — a Sent agent changed status, performed an activity, or awaits a
+	// decision.
 	//
 	// Read field and event to tell which, the same way your endpoint does. The two
 	// message envelopes are the reason that is two fields and not one: they share a
 	// field and differ by event.
 	//
-	// Treat the list as open. It has grown twice — channel and then link — and a
-	// handler that rejects an envelope it does not recognise will break on the next
-	// addition rather than ignore it.
+	// Treat the list as open. New families are added over time, and a handler that
+	// rejects an envelope it does not recognise will break on the next addition rather
+	// than ignore it.
 	EventData             WebhookDeliveryEventDataUnion `json:"event_data"`
 	EventType             string                        `json:"event_type"`
 	HTTPStatusCode        int64                         `json:"http_status_code" api:"nullable"`
@@ -2125,9 +2127,14 @@ type WebhookResponse struct {
 	// /v3/webhooks/{id}/events).
 	LastSuccessfulDeliveryAt time.Time `json:"last_successful_delivery_at" api:"nullable" format:"date-time"`
 	RetryCount               int64     `json:"retry_count"`
-	SigningSecret            string    `json:"signing_secret" api:"nullable"`
-	TimeoutSeconds           int64     `json:"timeout_seconds"`
-	UpdatedAt                time.Time `json:"updated_at" api:"nullable" format:"date-time"`
+	// Deprecated: no longer returned. The events a version 1 webhook's sender profile
+	// copies received.
+	//
+	// Deprecated: deprecated
+	SenderProfile  WebhookSenderProfile `json:"sender_profile" api:"nullable"`
+	SigningSecret  string               `json:"signing_secret" api:"nullable"`
+	TimeoutSeconds int64                `json:"timeout_seconds"`
+	UpdatedAt      time.Time            `json:"updated_at" api:"nullable" format:"date-time"`
 	// Always 2: Svix delivers the webhook.
 	WebhookVersion int64 `json:"webhook_version"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -2146,6 +2153,7 @@ type WebhookResponse struct {
 		LastDeliveryAttemptAt    respjson.Field
 		LastSuccessfulDeliveryAt respjson.Field
 		RetryCount               respjson.Field
+		SenderProfile            respjson.Field
 		SigningSecret            respjson.Field
 		TimeoutSeconds           respjson.Field
 		UpdatedAt                respjson.Field
@@ -2174,6 +2182,28 @@ type WebhookSecret struct {
 // Returns the unmodified JSON received from the API
 func (r WebhookSecret) RawJSON() string { return r.JSON.raw }
 func (r *WebhookSecret) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Deprecated: no longer returned. The events a version 1 webhook's sender profile
+// copies received.
+//
+// Deprecated: deprecated
+type WebhookSenderProfile struct {
+	EventFilters map[string][]string `json:"event_filters" api:"nullable"`
+	EventTypes   []string            `json:"event_types"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EventFilters respjson.Field
+		EventTypes   respjson.Field
+		ExtraFields  map[string]respjson.Field
+		raw          string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WebhookSenderProfile) RawJSON() string { return r.JSON.raw }
+func (r *WebhookSenderProfile) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -2237,9 +2267,11 @@ type WebhookNewParams struct {
 	// agent events and the messages it sent or received, and is never inheritable:
 	// is_inheritable set with it is refused. Only the account the agent runs on can
 	// set it, and only on a version 2 webhook.
-	AgentID     param.Opt[string] `json:"agent_id,omitzero" format:"uuid"`
-	DisplayName param.Opt[string] `json:"display_name,omitzero"`
-	EndpointURL param.Opt[string] `json:"endpoint_url,omitzero"`
+	AgentID param.Opt[string] `json:"agent_id,omitzero" format:"uuid"`
+	// Deprecated and ignored: every webhook is version 2, delivered by Svix.
+	WebhookVersion param.Opt[int64]  `json:"webhook_version,omitzero"`
+	DisplayName    param.Opt[string] `json:"display_name,omitzero"`
+	EndpointURL    param.Opt[string] `json:"endpoint_url,omitzero"`
 	// Also delivers every sender profile's events to this webhook, at the same URL and
 	// with the same signing secret, and lets each profile see the webhook and read the
 	// events about itself. Off by default: the organization's own events only. Only an
