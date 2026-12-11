@@ -2266,7 +2266,7 @@ type WebhookNewParams struct {
 	// is_inheritable set with it is refused. Only the account the agent runs on can
 	// set it, and only on a version 2 webhook.
 	AgentID param.Opt[string] `json:"agent_id,omitzero" format:"uuid"`
-	// Deprecated and ignored: every webhook is version 2, delivered by Svix.
+	// Deprecated and ignored: every webhook is version 2.
 	WebhookVersion param.Opt[int64]  `json:"webhook_version,omitzero"`
 	DisplayName    param.Opt[string] `json:"display_name,omitzero"`
 	EndpointURL    param.Opt[string] `json:"endpoint_url,omitzero"`
