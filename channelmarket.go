@@ -589,6 +589,9 @@ type MarketNumber struct {
 	AreaCode string `json:"area_code" api:"nullable"`
 	// The campaign the number belongs to (US TEN_DLC); null otherwise.
 	CampaignID string `json:"campaign_id" api:"nullable" format:"uuid"`
+	// The sender row's UUID, usable in agent channels.sender_ids; null while still
+	// owed.
+	SenderID string `json:"sender_id" api:"nullable" format:"uuid"`
 	// The number, or the sender id; null until it is assigned.
 	SenderValue string `json:"sender_value" api:"nullable"`
 	// ACTIVE, PROVISIONING or INACTIVE.
@@ -599,6 +602,7 @@ type MarketNumber struct {
 	JSON struct {
 		AreaCode    respjson.Field
 		CampaignID  respjson.Field
+		SenderID    respjson.Field
 		SenderValue respjson.Field
 		Status      respjson.Field
 		Type        respjson.Field

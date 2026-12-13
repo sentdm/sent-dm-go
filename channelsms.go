@@ -429,6 +429,9 @@ type SMSNumber struct {
 	// where the campaign is not known — a number recorded without one, or one owed on
 	// a campaign inherited from the organization.
 	CampaignID string `json:"campaign_id" api:"nullable" format:"uuid"`
+	// The sender row's UUID, usable in channels.sender_ids; null while the number is
+	// still owed.
+	SenderID string `json:"sender_id" api:"nullable" format:"uuid"`
 	// The number, or null while it is still to be assigned.
 	SenderValue string `json:"sender_value" api:"nullable"`
 	// ACTIVE once the number can send; PROVISIONING while it is still to be assigned;
@@ -438,6 +441,7 @@ type SMSNumber struct {
 	JSON struct {
 		AreaCode    respjson.Field
 		CampaignID  respjson.Field
+		SenderID    respjson.Field
 		SenderValue respjson.Field
 		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
