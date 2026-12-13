@@ -264,7 +264,7 @@ type UserListParams struct {
 
 type UserInviteParams struct {
 	// User email address (required)
-	Email param.Opt[string] `json:"email,omitzero" format:"email"`
+	Email param.Opt[string] `json:"email,omitzero"`
 	// User full name (required)
 	Name param.Opt[string] `json:"name,omitzero"`
 	// User role: admin, billing, or developer (required)
