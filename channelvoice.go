@@ -551,6 +551,8 @@ type VoiceNumber struct {
 	// possibly unanswered until then; callback, your callback_url; or none, in which
 	// case calls to it are declined.
 	RoutesTo string `json:"routes_to"`
+	// The voice sender's UUID, usable in agent channels.sender_ids.
+	SenderID string `json:"sender_id" format:"uuid"`
 	// ACTIVE while the number carries calls, INACTIVE once it was turned off. Nothing
 	// provisions: a number the customer holds can carry calls the moment voice is
 	// turned on for it.
@@ -564,6 +566,7 @@ type VoiceNumber struct {
 		DefaultForAppCalls respjson.Field
 		Number             respjson.Field
 		RoutesTo           respjson.Field
+		SenderID           respjson.Field
 		Status             respjson.Field
 		UpdatedAt          respjson.Field
 		ExtraFields        map[string]respjson.Field
