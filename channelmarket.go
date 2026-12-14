@@ -154,12 +154,13 @@ func (r *ChannelMarketService) Get(ctx context.Context, type_ string, params Cha
 // { "compliance": { "brand": { "contact_phone": "+12125550123" } } }
 // ```
 //
-// | Body                           | Effect                                                       |
-// | ------------------------------ | ------------------------------------------------------------ |
-// | `"brand": { … }`               | supplies or corrects the identity, and takes one of your own |
-// | `"brand": { "inherit": true }` | runs on your organization's, giving up your own              |
-// | `"brand": null`                | the same thing, said the short way                           |
-// | key omitted                    | left exactly as it is                                        |
+// | Body                           | Effect                                                                                                                  |
+// | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+// | `"brand": { … }`               | supplies or corrects the identity, and takes one of your own                                                            |
+// | `"brand": { "field": null }`   | clears that field of your own; a field the brand must have is `400`                                                     |
+// | `"brand": { "inherit": true }` | runs on your organization's, giving up your own: `409` once it is in review or has campaigns, `400` for an organization |
+// | `"brand": null`                | the same thing, said the short way                                                                                      |
+// | key omitted                    | left exactly as it is                                                                                                   |
 //
 // The brand read on this path, its `id` and `vetting` included, can be sent back
 // unchanged: both are read-only and ignored.
@@ -588,6 +589,9 @@ type MarketNumber struct {
 	AreaCode string `json:"area_code" api:"nullable"`
 	// The campaign the number belongs to (US TEN_DLC); null otherwise.
 	CampaignID string `json:"campaign_id" api:"nullable" format:"uuid"`
+	// The sender row's UUID, usable in agent channels.sender_ids; null while still
+	// owed.
+	SenderID string `json:"sender_id" api:"nullable" format:"uuid"`
 	// The number, or the sender id; null until it is assigned.
 	SenderValue string `json:"sender_value" api:"nullable"`
 	// ACTIVE, PROVISIONING or INACTIVE.
@@ -598,6 +602,7 @@ type MarketNumber struct {
 	JSON struct {
 		AreaCode    respjson.Field
 		CampaignID  respjson.Field
+		SenderID    respjson.Field
 		SenderValue respjson.Field
 		Status      respjson.Field
 		Type        respjson.Field
