@@ -133,10 +133,12 @@ func (r *WebhookService) ListAutoPaging(ctx context.Context, params WebhookListP
 	return pagination.NewWebhooksPageAutoPager(r.List(ctx, params, opts...))
 }
 
-// Deletes a webhook for the authenticated customer.
-func (r *WebhookService) Delete(ctx context.Context, id string, body WebhookDeleteParams, opts ...option.RequestOption) (err error) {
-	if !param.IsOmitted(body.XProfileID) {
-		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", body.XProfileID.Value)))
+// Deletes a webhook you own. A sandbox request returns 204 without deleting
+// anything. Inherited webhooks return 409 CONFLICT_016. Use the owning
+// organization's credentials.
+func (r *WebhookService) Delete(ctx context.Context, id string, params WebhookDeleteParams, opts ...option.RequestOption) (err error) {
+	if !param.IsOmitted(params.XProfileID) {
+		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", params.XProfileID.Value)))
 	}
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
@@ -145,7 +147,7 @@ func (r *WebhookService) Delete(ctx context.Context, id string, body WebhookDele
 		return err
 	}
 	path := fmt.Sprintf("v3/webhooks/%s", id)
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, nil, nil, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, params, nil, opts...)
 	return err
 }
 
@@ -160,11 +162,10 @@ func (r *WebhookService) ListEventTypes(ctx context.Context, query WebhookListEv
 	return res, err
 }
 
-// Retrieves a paginated list of delivery events for the specified webhook, newest
-// first. If the webhook is inheritable by your sender profiles (is_inheritable),
-// the list includes their events; read payload.account_id to tell whose event it
-// is. A sender profile may read its organization's inheritable webhook too, and
-// gets the events about itself.
+// Pages through a window of up to 1,000 delivery events. Totals and `has_more`
+// refer to that window. `event_data` can be null if the payload is no longer
+// available. For an inheritable webhook, the organization can distinguish profiles
+// by `payload.account_id`. Each profile sees only its own events.
 func (r *WebhookService) ListEvents(ctx context.Context, id string, params WebhookListEventsParams, opts ...option.RequestOption) (res *pagination.WebhookEventsPage[WebhookDelivery], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
@@ -189,19 +190,17 @@ func (r *WebhookService) ListEvents(ctx context.Context, id string, params Webho
 	return res, nil
 }
 
-// Retrieves a paginated list of delivery events for the specified webhook, newest
-// first. If the webhook is inheritable by your sender profiles (is_inheritable),
-// the list includes their events; read payload.account_id to tell whose event it
-// is. A sender profile may read its organization's inheritable webhook too, and
-// gets the events about itself.
+// Pages through a window of up to 1,000 delivery events. Totals and `has_more`
+// refer to that window. `event_data` can be null if the payload is no longer
+// available. For an inheritable webhook, the organization can distinguish profiles
+// by `payload.account_id`. Each profile sees only its own events.
 func (r *WebhookService) ListEventsAutoPaging(ctx context.Context, id string, params WebhookListEventsParams, opts ...option.RequestOption) *pagination.WebhookEventsPageAutoPager[WebhookDelivery] {
 	return pagination.NewWebhookEventsPageAutoPager(r.ListEvents(ctx, id, params, opts...))
 }
 
-// Generates a new signing secret for the specified webhook. Deliveries are signed
-// with the new secret at once, and with the old one as well for the next 24 hours,
-// so a receiver can switch over without rejecting any; after that the old secret
-// no longer verifies.
+// Generates a new signing secret for a webhook you own. Update your receiver
+// promptly and allow both secrets during the transition. Inherited webhooks return
+// 409 CONFLICT_016. Use the owning organization's credentials.
 func (r *WebhookService) RotateSecret(ctx context.Context, id string, params WebhookRotateSecretParams, opts ...option.RequestOption) (res *APIResponseOfWebhookSecret, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -240,7 +239,8 @@ func (r *WebhookService) Test(ctx context.Context, id string, params WebhookTest
 	return res, err
 }
 
-// Activates or deactivates a webhook for the authenticated customer.
+// Activates or deactivates a webhook you own. Inherited webhooks return 409
+// CONFLICT_016. Use the owning organization's credentials.
 func (r *WebhookService) ToggleStatus(ctx context.Context, id string, params WebhookToggleStatusParams, opts ...option.RequestOption) (res *APIResponseWebhook, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -272,7 +272,9 @@ type AgentEvent struct {
 	// record, forwarded without renaming: EventId is its id, so a subscriber can
 	// dedupe a redelivery.
 	Payload AgentEventPayload `json:"payload" api:"nullable"`
-	// The event-specific body.
+	// Groups every delivery that came from one action, so a subscriber can batch
+	// without the feed having to send an aggregate event that averages several states.
+	// Omitted on families that do not set it.
 	RequestID string `json:"request_id" api:"nullable"`
 	// When Sent emitted the event, in UTC (yyyy-MM-ddTHH:mm:ssZ). This is the emission
 	// time, not the time the underlying change happened. Use the timestamp inside the
@@ -323,8 +325,8 @@ type AgentEventPayload struct {
 	// is built: the agent service's own record names a contact by id only. Absent on
 	// agent-level events, and for a contact the account no longer holds.
 	ContactPhoneNumber string `json:"contact_phone_number" api:"nullable"`
-	// The event's own fields (outcome, reason, ...), exactly as the agent service
-	// recorded them.
+	// Event fields. For a pending plan decision with an ID, Sent can add the
+	// decision's reasoning.
 	Data any `json:"data"`
 	// The conversation (agent × contact) the event belongs to; absent on agent-level
 	// events.
@@ -571,7 +573,9 @@ type CallEvent struct {
 	// surface and stays camelCase. Nothing here is provider-shaped: no provider call
 	// id, no namespaced identity.
 	Payload CallEventPayload `json:"payload" api:"nullable"`
-	// The event-specific body.
+	// Groups every delivery that came from one action, so a subscriber can batch
+	// without the feed having to send an aggregate event that averages several states.
+	// Omitted on families that do not set it.
 	RequestID string `json:"request_id" api:"nullable"`
 	// When Sent emitted the event, in UTC (yyyy-MM-ddTHH:mm:ssZ). This is the emission
 	// time, not the time the underlying change happened. Use the timestamp inside the
@@ -686,7 +690,7 @@ type ChannelEvent struct {
 	// status; a market does. Country, NumberType and SenderValue name which one, so a
 	// customer terminating only to Kosovo never receives an event about US 10DLC.
 	//
-	// Status is the stable half of the contract. It is the same four-value set GET
+	// Status is the stable half of the contract. It is the same five-value set GET
 	// /v3/channels publishes, computed through the same code, so an event and a read
 	// of the same market cannot disagree. A subscriber that reads nothing but the
 	// status and the subject fields is a correct subscriber. The sub-type on the
@@ -698,7 +702,9 @@ type ChannelEvent struct {
 	// routing rule, without either showing up here. Those are separate surfaces and
 	// deliberately not modelled on this payload.
 	Payload ChannelEventPayload `json:"payload" api:"nullable"`
-	// The event-specific body.
+	// Groups every delivery that came from one action, so a subscriber can batch
+	// without the feed having to send an aggregate event that averages several states.
+	// Omitted on families that do not set it.
 	RequestID string `json:"request_id" api:"nullable"`
 	// When Sent emitted the event, in UTC (yyyy-MM-ddTHH:mm:ssZ). This is the emission
 	// time, not the time the underlying change happened. Use the timestamp inside the
@@ -731,7 +737,7 @@ func (r *ChannelEvent) UnmarshalJSON(data []byte) error {
 // status; a market does. Country, NumberType and SenderValue name which one, so a
 // customer terminating only to Kosovo never receives an event about US 10DLC.
 //
-// Status is the stable half of the contract. It is the same four-value set GET
+// Status is the stable half of the contract. It is the same five-value set GET
 // /v3/channels publishes, computed through the same code, so an event and a read
 // of the same market cannot disagree. A subscriber that reads nothing but the
 // status and the subject fields is a correct subscriber. The sub-type on the
@@ -743,10 +749,9 @@ func (r *ChannelEvent) UnmarshalJSON(data []byte) error {
 // routing rule, without either showing up here. Those are separate surfaces and
 // deliberately not modelled on this payload.
 type ChannelEventPayload struct {
-	// The market's destination country as an ISO 3166-1 alpha-2 code, for example XK.
-	// Always present, and the property that identifies this payload among the
-	// delivered envelopes — see DeliveredWebhookEvents. Every event in this family
-	// reports one market, and a market has a country.
+	// ISO 3166-1 alpha-2 destination, e.g. XK. An empty string means the source
+	// supplied no country, which can occur on rejection, deactivation and WhatsApp
+	// events.
 	Country string `json:"country" api:"required"`
 	// The account whose market this is, named as on every other family. When an
 	// organization receives an event for one of its sender profiles this is the
@@ -782,12 +787,13 @@ type ChannelEventPayload struct {
 	NumberType string `json:"number_type" api:"nullable"`
 	// Why the market reached this state, as a sentence to show a person: the specific
 	// explanation when one was given (a correction explained, a campaign lapse),
-	// otherwise what reason_code means for this market. Not a value to branch on.
+	// otherwise what reason_code means for this market. WhatsApp includes a reason
+	// only when one was supplied. Use the code when available.
 	Reason string `json:"reason" api:"nullable"`
 	// Why the market is not ACTIVE, as a stable code: an ErrorCodes CHANNEL_xxx value
 	// such as CHANNEL_001 (something you owe) or CHANNEL_002 (a correction was
 	// requested). The same code the channels resource reports for the market. Switch
-	// on this rather than on reason. Omitted while ACTIVE.
+	// on this rather than on reason. Omitted while ACTIVE and on WhatsApp events.
 	ReasonCode string `json:"reason_code" api:"nullable"`
 	// The sender itself — a number in E.164, or an alphanumeric sender ID.
 	//
@@ -868,7 +874,9 @@ type ContactEvent struct {
 	// the envelope's event, and when it was emitted is its timestamp. Retries carry
 	// the same X-Webhook-Event-ID header, which is what to deduplicate on.
 	Payload ContactEventPayload `json:"payload" api:"nullable"`
-	// The event-specific body.
+	// Groups every delivery that came from one action, so a subscriber can batch
+	// without the feed having to send an aggregate event that averages several states.
+	// Omitted on families that do not set it.
 	RequestID string `json:"request_id" api:"nullable"`
 	// When Sent emitted the event, in UTC (yyyy-MM-ddTHH:mm:ssZ). This is the emission
 	// time, not the time the underlying change happened. Use the timestamp inside the
@@ -925,8 +933,9 @@ type ContactEventPayload struct {
 	OptOut bool `json:"opt_out" api:"required"`
 	// How the signal reached us. INBOUND_KEYWORD means the contact sent a message
 	// whose text matched one of the keywords; PROVIDER_SIGNAL means the network
-	// reported it. A provider signal usually carries no message_id or text, so read
-	// both for null rather than inferring them from this field.
+	// reported it; AGENT means a Sent agent opted the contact out. A provider signal
+	// usually carries no message_id or text, so read both for null rather than
+	// inferring them from this field.
 	Source string `json:"source" api:"required"`
 	// The account the contact belongs to. Present so one endpoint can serve several
 	// accounts.
@@ -934,10 +943,8 @@ type ContactEventPayload struct {
 	// The RCS agent the signal reached, when it reached one.
 	//
 	// Omitted entirely on channels that have no agent, rather than sent as null — an
-	// SMS or WhatsApp payload does not carry this key at all. On RCS it is the
-	// counterpart to To: a contact reaches an agent rather than a number, so exactly
-	// one of the two is populated and never both. If you run more than one agent, this
-	// is what tells you which of them the contact acted on.
+	// SMS or WhatsApp payload does not carry this key at all. On RCS, To is null. An
+	// agent-triggered opt-out can also omit the RCS agent ID.
 	AgentID string `json:"agent_id" api:"nullable"`
 	// The channel the signal arrived on, for example sms or whatsapp.
 	Channel string `json:"channel"`
@@ -1086,7 +1093,9 @@ type InboundMessageEvent struct {
 	// Body of a message.received event. Delivered when a contact messages one of your
 	// numbers.
 	Payload InboundMessageEventPayload `json:"payload" api:"nullable"`
-	// The event-specific body.
+	// Groups every delivery that came from one action, so a subscriber can batch
+	// without the feed having to send an aggregate event that averages several states.
+	// Omitted on families that do not set it.
 	RequestID string `json:"request_id" api:"nullable"`
 	// When Sent emitted the event, in UTC (yyyy-MM-ddTHH:mm:ssZ). This is the emission
 	// time, not the time the underlying change happened. Use the timestamp inside the
@@ -1123,8 +1132,12 @@ type InboundMessageEventPayload struct {
 	Channel string `json:"channel"`
 	// The currency of price: always USD. Sent with price and omitted without it.
 	Currency string `json:"currency" api:"nullable"`
+	// WhatsApp only: what the contact submitted in a Flow. Omitted on every other
+	// message, so their payloads keep the shape they have always had.
+	FlowResponse InboundMessageEventPayloadFlowResponse `json:"flow_response" api:"nullable"`
 	// Attachments the contact sent, present only on channels that carry them (mms
-	// today) and omitted entirely otherwise.
+	// today) and omitted otherwise. Some inbound MMS routes forward text only: their
+	// attachments are unavailable both here and on the stored message.
 	//
 	// Each url points at the carrier's own copy of the file — sent.dm records where
 	// the attachment is, not the attachment itself. The link is unauthenticated and
@@ -1172,6 +1185,7 @@ type InboundMessageEventPayload struct {
 		AccountID      respjson.Field
 		Channel        respjson.Field
 		Currency       respjson.Field
+		FlowResponse   respjson.Field
 		Media          respjson.Field
 		MessageID      respjson.Field
 		OutboundNumber respjson.Field
@@ -1190,6 +1204,32 @@ type InboundMessageEventPayload struct {
 // Returns the unmodified JSON received from the API
 func (r InboundMessageEventPayload) RawJSON() string { return r.JSON.raw }
 func (r *InboundMessageEventPayload) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The answers to a WhatsApp Flow and the message whose Flow was submitted.
+type InboundMessageEventPayloadFlowResponse struct {
+	// The answers as WhatsApp returns them, keyed by the Flow's own field names.
+	Answers any    `json:"answers"`
+	FlowID  string `json:"flow_id" api:"nullable"`
+	// The Sent message whose Flow was submitted; null when the reply names none this
+	// account sent.
+	InReplyTo  string `json:"in_reply_to" api:"nullable" format:"uuid"`
+	TemplateID string `json:"template_id" api:"nullable" format:"uuid"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Answers     respjson.Field
+		FlowID      respjson.Field
+		InReplyTo   respjson.Field
+		TemplateID  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r InboundMessageEventPayloadFlowResponse) RawJSON() string { return r.JSON.raw }
+func (r *InboundMessageEventPayloadFlowResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -1225,7 +1265,9 @@ type LinkEvent struct {
 	// this boundary. Country, Device and Browser are coarse buckets derived at the
 	// edge and are absent whenever the request did not supply enough to derive them.
 	Payload LinkEventPayload `json:"payload" api:"nullable"`
-	// The event-specific body.
+	// Groups every delivery that came from one action, so a subscriber can batch
+	// without the feed having to send an aggregate event that averages several states.
+	// Omitted on families that do not set it.
 	RequestID string `json:"request_id" api:"nullable"`
 	// When Sent emitted the event, in UTC (yyyy-MM-ddTHH:mm:ssZ). This is the emission
 	// time, not the time the underlying change happened. Use the timestamp inside the
@@ -1387,11 +1429,12 @@ type MessageEvent struct {
 	// The event family, for example message, templates or contact. Route on this
 	// first, then on event for the specific change.
 	Field string `json:"field"`
-	// Body of an outbound message lifecycle event. Delivered once per status change,
-	// so a single message produces several of these as it moves toward a terminal
-	// status.
+	// Outbound lifecycle event or message charge. A positive inbound charge also
+	// generates message.charged with status RECEIVED.
 	Payload MessageEventPayload `json:"payload" api:"nullable"`
-	// The event-specific body.
+	// Groups every delivery that came from one action, so a subscriber can batch
+	// without the feed having to send an aggregate event that averages several states.
+	// Omitted on families that do not set it.
 	RequestID string `json:"request_id" api:"nullable"`
 	// When Sent emitted the event, in UTC (yyyy-MM-ddTHH:mm:ssZ). This is the emission
 	// time, not the time the underlying change happened. Use the timestamp inside the
@@ -1415,9 +1458,8 @@ func (r *MessageEvent) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Body of an outbound message lifecycle event. Delivered once per status change,
-// so a single message produces several of these as it moves toward a terminal
-// status.
+// Outbound lifecycle event or message charge. A positive inbound charge also
+// generates message.charged with status RECEIVED.
 type MessageEventPayload struct {
 	// The status the message just reached, for example SENT, DELIVERED, or FAILED.
 	// Sent means dispatched and delivered means confirmed, so treat them as distinct
@@ -1477,8 +1519,9 @@ type MessageEventPayload struct {
 	// before and after. A consumer that recorded a future send from the first event
 	// has what it needs to un-record it from the second. Omitted on every other event.
 	ScheduledAt string `json:"scheduled_at" api:"nullable"`
-	// The SMS segments Price was charged for; 1 on every other channel. Sent with
-	// price and omitted with it or when not known.
+	// The units Price was charged for: SMS segments, the units of every content type
+	// of an outbound RCS message, 1 on every other channel. Sent with price and
+	// omitted with it or when not known.
 	Segments int64 `json:"segments" api:"nullable"`
 	// The Sent agent (Sent Agents) that sent this message, when one did. Not the RCS
 	// agent_id above: that names the RCS sender agent, this names the autonomous agent
@@ -1530,8 +1573,8 @@ func (r *MessageEventPayload) UnmarshalJSON(data []byte) error {
 }
 
 type MutationRequestParam struct {
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
 	paramObj
 }
@@ -1612,10 +1655,11 @@ type TemplateEvent struct {
 	// The event family, for example message, templates or contact. Route on this
 	// first, then on event for the specific change.
 	Field string `json:"field"`
-	// Body of a template status event. Delivered when a template's review outcome
-	// changes, so you can react without polling.
+	// Template review, category change, quality change or deletion.
 	Payload TemplateEventPayload `json:"payload" api:"nullable"`
-	// The event-specific body.
+	// Groups every delivery that came from one action, so a subscriber can batch
+	// without the feed having to send an aggregate event that averages several states.
+	// Omitted on families that do not set it.
 	RequestID string `json:"request_id" api:"nullable"`
 	// When Sent emitted the event, in UTC (yyyy-MM-ddTHH:mm:ssZ). This is the emission
 	// time, not the time the underlying change happened. Use the timestamp inside the
@@ -1639,10 +1683,10 @@ func (r *TemplateEvent) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Body of a template status event. Delivered when a template's review outcome
-// changes, so you can react without polling.
+// Template review, category change, quality change or deletion.
 type TemplateEventPayload struct {
-	// The review status the template just reached, for example APPROVED or REJECTED.
+	// Review outcome such as APPROVED or REJECTED, or CATEGORY_UPDATED,
+	// QUALITY_UPDATED or DELETED.
 	Status string `json:"status" api:"required"`
 	// The template's identifier with Meta, assigned when the template is submitted for
 	// review.
@@ -1653,9 +1697,9 @@ type TemplateEventPayload struct {
 	// auto-replies: OPT_IN, OPT_OUT, HELP, or OTHER for a customer-defined keyword.
 	//
 	// Omitted for an ordinary template, so its presence is the answer to "is this an
-	// auto-reply". Sent creates the three compliance auto-replies at signup and they
-	// go through review like any other template, so their events arrive mixed in with
-	// the customer's own with nothing else to tell them apart.
+	// auto-reply". Sent creates the three compliance auto-replies at onboarding and
+	// they go through review like any other template, so their events arrive mixed in
+	// with the customer's own with nothing else to tell them apart.
 	//
 	// Named for the reader rather than after Template.OptAction, which it is mapped
 	// from. The MCP tool result deliberately keeps OptAction, OptKeywords and IsOpt:
@@ -1676,13 +1720,17 @@ type TemplateEventPayload struct {
 	Channel string `json:"channel" api:"nullable"`
 	// The template's language code, for example en_US.
 	Language string `json:"language"`
-	// Why the template reached Status, when a reason was given. Populated on a
-	// rejection.
+	// Explanation when available, including rejection reasons and category or quality
+	// changes.
 	Reason string `json:"reason" api:"nullable"`
 	// The template in Sent.
 	TemplateID string `json:"template_id" format:"uuid"`
 	// The template's display name.
 	TemplateName string `json:"template_name"`
+	// The template version the event is about: the edit a review decided, while an
+	// approved version keeps sending until each channel approves the edit. Omitted
+	// when the event is not about a version.
+	Version int64 `json:"version" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Status             respjson.Field
@@ -1695,6 +1743,7 @@ type TemplateEventPayload struct {
 		Reason             respjson.Field
 		TemplateID         respjson.Field
 		TemplateName       respjson.Field
+		Version            respjson.Field
 		ExtraFields        map[string]respjson.Field
 		raw                string
 	} `json:"-"`
@@ -1712,23 +1761,25 @@ type WebhookDelivery struct {
 	DeliveryAttempts int64     `json:"delivery_attempts"`
 	DeliveryStatus   string    `json:"delivery_status"`
 	ErrorMessage     string    `json:"error_message" api:"nullable"`
-	// The exact event body that was delivered, or attempted, for this record. One of
-	// the six webhook envelopes:
+	// The original event body, or null when the delivery provider no longer has it.
+	// One of the eight webhook envelopes:
 	//
 	// message — an outbound message changed status. message with event:
 	// message.received — someone replied to you. templates — a template was approved,
 	// rejected, paused or similar. channel — one of your markets moved in provisioning
 	// or compliance. contact — a consent signal: opt-in, opt-out or help. link — a
 	// tracked short link was clicked or a hosted file downloaded, or one expired or
-	// was revoked.
+	// was revoked. call — a phone call changed state or a recording became available.
+	// agent — a Sent agent changed status, performed an activity, or awaits a
+	// decision.
 	//
 	// Read field and event to tell which, the same way your endpoint does. The two
 	// message envelopes are the reason that is two fields and not one: they share a
 	// field and differ by event.
 	//
-	// Treat the list as open. It has grown twice — channel and then link — and a
-	// handler that rejects an envelope it does not recognise will break on the next
-	// addition rather than ignore it.
+	// Treat the list as open. New families are added over time, and a handler that
+	// rejects an envelope it does not recognise will break on the next addition rather
+	// than ignore it.
 	EventData             WebhookDeliveryEventDataUnion `json:"event_data"`
 	EventType             string                        `json:"event_type"`
 	HTTPStatusCode        int64                         `json:"http_status_code" api:"nullable"`
@@ -1869,6 +1920,8 @@ type WebhookDeliveryEventDataUnionPayload struct {
 	// This field is from variant [InboundMessageEventPayload].
 	ReceivedAt string `json:"received_at"`
 	// This field is from variant [InboundMessageEventPayload].
+	FlowResponse InboundMessageEventPayloadFlowResponse `json:"flow_response"`
+	// This field is from variant [InboundMessageEventPayload].
 	Media []InboundMedia `json:"media"`
 	// This field is from variant [InboundMessageEventPayload].
 	Referral any    `json:"referral"`
@@ -1882,6 +1935,8 @@ type WebhookDeliveryEventDataUnionPayload struct {
 	Category string `json:"category"`
 	// This field is from variant [TemplateEventPayload].
 	Language string `json:"language"`
+	// This field is from variant [TemplateEventPayload].
+	Version int64 `json:"version"`
 	// This field is from variant [ChannelEventPayload].
 	Country string `json:"country"`
 	// This field is from variant [ChannelEventPayload].
@@ -1978,6 +2033,7 @@ type WebhookDeliveryEventDataUnionPayload struct {
 		UpdatedAt          respjson.Field
 		InboundNumber      respjson.Field
 		ReceivedAt         respjson.Field
+		FlowResponse       respjson.Field
 		Media              respjson.Field
 		Referral           respjson.Field
 		Text               respjson.Field
@@ -1986,6 +2042,7 @@ type WebhookDeliveryEventDataUnionPayload struct {
 		AutoReplyAction    respjson.Field
 		Category           respjson.Field
 		Language           respjson.Field
+		Version            respjson.Field
 		Country            respjson.Field
 		Compliance         respjson.Field
 		NumberType         respjson.Field
@@ -2108,8 +2165,8 @@ type WebhookResponse struct {
 	// /v3/webhooks/{id}/events).
 	ConsecutiveFailures int64     `json:"consecutive_failures"`
 	CreatedAt           time.Time `json:"created_at" format:"date-time"`
-	// Which customer owns this — the key's own, or the profile named in x-profile-id.
-	// Says whose resource this is, which the resource's own id does not.
+	// Customer that owns the webhook. An inherited webhook belongs to the
+	// organization, even when a sender profile reads it.
 	CustomerID   string              `json:"customer_id" format:"uuid"`
 	DisplayName  string              `json:"display_name"`
 	EndpointURL  string              `json:"endpoint_url"`
@@ -2209,6 +2266,7 @@ func (r *WebhookSenderProfile) UnmarshalJSON(data []byte) error {
 // Request-only, accepted and ignored: the selection sender profile copies of a
 // webhook once received.
 type WebhookSenderProfileConfigParam struct {
+	// Keys must be recognized customer event parents. Values are subtype lists.
 	EventFilters map[string][]string `json:"event_filters,omitzero"`
 	EventTypes   []string            `json:"event_types,omitzero"`
 	paramObj
@@ -2270,7 +2328,7 @@ type WebhookNewParams struct {
 	// Deprecated and ignored: every webhook is version 2.
 	WebhookVersion param.Opt[int64]  `json:"webhook_version,omitzero"`
 	DisplayName    param.Opt[string] `json:"display_name,omitzero"`
-	EndpointURL    param.Opt[string] `json:"endpoint_url,omitzero"`
+	EndpointURL    param.Opt[string] `json:"endpoint_url,omitzero" format:"uri"`
 	// Also delivers every sender profile's events to this webhook, at the same URL and
 	// with the same signing secret, and lets each profile see the webhook and read the
 	// events about itself. Off by default: the organization's own events only. Only an
@@ -2278,15 +2336,16 @@ type WebhookNewParams struct {
 	IsInheritable param.Opt[bool] `json:"is_inheritable,omitzero"`
 	// Accepted and ignored: a webhook is retried on a fixed schedule.
 	RetryCount param.Opt[int64] `json:"retry_count,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
 	// Accepted and ignored: the delivery timeout is fixed.
-	TimeoutSeconds param.Opt[int64]    `json:"timeout_seconds,omitzero"`
-	IdempotencyKey param.Opt[string]   `header:"Idempotency-Key,omitzero" json:"-"`
-	XProfileID     param.Opt[string]   `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	EventFilters   map[string][]string `json:"event_filters,omitzero"`
-	EventTypes     []string            `json:"event_types,omitzero"`
+	TimeoutSeconds param.Opt[int64]  `json:"timeout_seconds,omitzero"`
+	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
+	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Keys must be recognized customer event parents. Values are subtype lists.
+	EventFilters map[string][]string `json:"event_filters,omitzero"`
+	EventTypes   []string            `json:"event_types,omitzero"`
 	// Request-only, accepted and ignored: the selection sender profile copies of a
 	// webhook once received.
 	SenderProfile WebhookSenderProfileConfigParam `json:"sender_profile,omitzero"`
@@ -2312,16 +2371,17 @@ type WebhookUpdateParams struct {
 	// Only a version 2 webhook can be inheritable, and never an agent's.
 	IsInheritable param.Opt[bool]   `json:"is_inheritable,omitzero"`
 	DisplayName   param.Opt[string] `json:"display_name,omitzero"`
-	EndpointURL   param.Opt[string] `json:"endpoint_url,omitzero"`
+	EndpointURL   param.Opt[string] `json:"endpoint_url,omitzero" format:"uri"`
 	RetryCount    param.Opt[int64]  `json:"retry_count,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
-	Sandbox        param.Opt[bool]     `json:"sandbox,omitzero"`
-	TimeoutSeconds param.Opt[int64]    `json:"timeout_seconds,omitzero"`
-	IdempotencyKey param.Opt[string]   `header:"Idempotency-Key,omitzero" json:"-"`
-	XProfileID     param.Opt[string]   `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	EventFilters   map[string][]string `json:"event_filters,omitzero"`
-	EventTypes     []string            `json:"event_types,omitzero"`
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
+	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
+	TimeoutSeconds param.Opt[int64]  `json:"timeout_seconds,omitzero"`
+	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
+	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Keys must be recognized customer event parents. Values are subtype lists.
+	EventFilters map[string][]string `json:"event_filters,omitzero"`
+	EventTypes   []string            `json:"event_types,omitzero"`
 	// Request-only, accepted and ignored: the selection sender profile copies of a
 	// webhook once received.
 	SenderProfile WebhookSenderProfileConfigParam `json:"sender_profile,omitzero"`
@@ -2356,8 +2416,16 @@ func (r WebhookListParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookDeleteParams struct {
-	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	MutationRequest MutationRequestParam
 	paramObj
+}
+
+func (r WebhookDeleteParams) MarshalJSON() (data []byte, err error) {
+	return shimjson.Marshal(r.MutationRequest)
+}
+func (r *WebhookDeleteParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 
 type WebhookListEventTypesParams struct {
@@ -2398,8 +2466,8 @@ func (r *WebhookRotateSecretParams) UnmarshalJSON(data []byte) error {
 
 type WebhookTestParams struct {
 	EventType param.Opt[string] `json:"event_type,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -2416,8 +2484,8 @@ func (r *WebhookTestParams) UnmarshalJSON(data []byte) error {
 
 type WebhookToggleStatusParams struct {
 	IsActive param.Opt[bool] `json:"is_active,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

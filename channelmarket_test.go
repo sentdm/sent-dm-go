@@ -28,7 +28,7 @@ func TestChannelMarketGetWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Channels.Markets.Get(
 		context.TODO(),
-		"ten_dlc",
+		"TEN_DLC",
 		sentdm.ChannelMarketGetParams{
 			Channel:    "sms",
 			Country:    "US",
@@ -59,7 +59,7 @@ func TestChannelMarketUpdateWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Channels.Markets.Update(
 		context.TODO(),
-		"ten_dlc",
+		"TEN_DLC",
 		sentdm.ChannelMarketUpdateParams{
 			Channel: "sms",
 			Country: "US",
@@ -203,7 +203,7 @@ func TestChannelMarketListNumbersWithOptionalParams(t *testing.T) {
 		"type",
 		sentdm.ChannelMarketListNumbersParams{
 			Channel:    "channel",
-			Country:    "country",
+			Country:    "se",
 			CampaignID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 			XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 		},
