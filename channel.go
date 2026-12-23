@@ -276,8 +276,7 @@ type ChannelsState struct {
 	// resolved to rather than the caller. Absent when nested inside a sender profile,
 	// whose own id already says whose they are.
 	CustomerID string `json:"customer_id" api:"nullable" format:"uuid"`
-	// The markets this profile can send MMS in, one entry per country, or empty when
-	// none.
+	// One entry per MMS sender. Several senders can share a country. Empty when none.
 	//
 	// Appears alongside sms rather than replacing an entry in it: the two are separate
 	// senders on the same number and a caller needs to see both — a market can be live
@@ -304,7 +303,8 @@ type ChannelsState struct {
 	// its own channel row, turned on and off on its own, and one of them is the line
 	// app-originated calls fall back to.
 	Voice []VoiceNumber `json:"voice"`
-	// The profile's WhatsApp account. Its status is Meta's verification state.
+	// Local WhatsApp status. An active row is ACTIVE. Otherwise, a missing account or
+	// phone number ID means ACTION_NEEDED, and having both means PROVISIONING.
 	Whatsapp WhatsappChannel `json:"whatsapp" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {

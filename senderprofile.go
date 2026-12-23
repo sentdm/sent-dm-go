@@ -307,10 +307,9 @@ func (r *SenderProfileService) New(ctx context.Context, params SenderProfileNewP
 // a vet that has none yet. A profile on your organization's brand reads your
 // organization's vetting.
 //
-// **There is no `campaigns` array.** Brand, campaign, and compliance documents are
-// reported at the profile root in `compliance`. A profile running on your
-// organization's campaign is asked for none of the campaign fields, so
-// `compliance.campaign` carries `{ "inherit": true }` with no campaign data.
+// Read the brand, documents and `campaigns` array under the profile's `compliance`
+// object. Inherited campaigns can include a description, message flow and use
+// cases from the organization.
 //
 // `api_key` is **never** returned here. It is shown once, by create.
 //
@@ -337,14 +336,11 @@ func (r *SenderProfileService) Get(ctx context.Context, id string, opts ...optio
 // provisions a sender. Folding them in here would give those fields two writers
 // and no way to say which one wins.
 //
-// Omitting a field leaves it alone; sending `null` clears it. Those are different
-// requests, so `{}` changes nothing and is refused rather than silently accepted —
-// a caller who misspelt every field would otherwise get a `200` and an unchanged
-// profile.
-//
-// `name` and `short_name` cannot be cleared: `short_name` is the SMS sender id, so
-// a supplied value must be 3–11 characters of letters, numbers and spaces with at
-// least one letter.
+// Supply at least one change. Omitted fields keep their values. Only `description`
+// can be cleared with `null`. A supplied `name` must be nonblank and at most 200
+// characters. `notifications` cannot be cleared. `short_name` is the SMS sender
+// ID, so a supplied value must be 3–11 characters of letters, numbers and spaces
+// with at least one letter.
 //
 // Returns the profile as `GET /v3/sender-profiles/{id}` would, so the result of
 // the change needs no second call to see.
@@ -421,12 +417,11 @@ func (r *SenderProfileService) ListAutoPaging(ctx context.Context, query SenderP
 //
 // ## What it releases
 //
-// Anything the profile still held goes with it. A **phone number** returns to our
-// inventory and can be given to whoever asks next — it does not stay reserved for
-// you, and getting the same number back afterwards is not something we can
-// promise. A **WhatsApp account of its own** is deregistered from Meta. Its
-// routing rules stop being used, so nothing sends through the profile after this
-// call.
+// Resource cleanup is best effort. Released numbers can be reassigned. A number
+// can stay assigned if cleanup fails. WhatsApp deregistration at Meta is attempted
+// only for the last live account using the number and can fail independently. With
+// `sandbox: true`, the API checks profile ownership and skips deletion and
+// cleanup.
 //
 // A profile that only inherits from its organization holds nothing of its own and
 // releases nothing.
@@ -799,18 +794,19 @@ func (r *SenderProfileRcsParam) UnmarshalJSON(data []byte) error {
 //
 // The property Country is required.
 type SenderProfileSMSParam struct {
-	// ISO 3166-1 alpha-2 country the sender operates in, e.g. US.
+	// Two-letter country code after trimming.
 	Country string `json:"country" api:"required"`
-	// Sender type: LOCAL, MOBILE, TEN_DLC, TOLL_FREE, SHORT_CODE or ALPHANUMERIC.
-	// 10DLC is accepted as a synonym of TEN_DLC. Availability varies by country.
+	// Provisionable types: LOCAL, TEN_DLC (alias 10DLC) and ALPHANUMERIC, subject to
+	// country availability. MOBILE, TOLL_FREE and SHORT_CODE return 422 on profile
+	// creation.
 	NumberType param.Opt[string] `json:"number_type,omitzero"`
 	// The sender's identity, where the caller chooses it rather than the carrier
 	// assigning it. Required when number_type is ALPHANUMERIC; omit for
 	// carrier-assigned types and one is provisioned.
 	SenderValue param.Opt[string] `json:"sender_value,omitzero"`
 	// The area codes to put this sender in, in your own order of preference, e.g.
-	// ["415", "628"] for the US or ["20"] for London. Omit it and a number is claimed
-	// anywhere in the country.
+	// ["415", "628"] for the US or ["20"] for London. An empty list is treated as
+	// absent. Blank entries are dropped.
 	//
 	// Ordered, and the order is the request. The claim tries each code in turn and
 	// stops at the first that yields a number. Nothing sorts the list and a code
@@ -843,7 +839,8 @@ type SenderProfileSMSParam struct {
 	// validated against country the same way area_codes is and may appear once, and at
 	// most one entry may leave area_code out. US TEN_DLC numbers are assigned when the
 	// campaign is approved, not at request time. Not available when the profile
-	// inherits the organization's campaign.
+	// inherits the organization's campaign. The sum of all quantities must not
+	// exceed 49.
 	Numbers []SMSNumberRequestParam `json:"numbers,omitzero"`
 	paramObj
 }
@@ -941,8 +938,8 @@ type SenderProfileNewParams struct {
 	Notifications param.Opt[string] `json:"notifications,omitzero"`
 	// Display name for the profile. Required.
 	Name param.Opt[string] `json:"name,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
 	// Short name, which is also the SMS sender id — required. 3–11 characters of
 	// letters, numbers and spaces, with at least one letter.
@@ -976,8 +973,8 @@ type SenderProfileNewParams struct {
 	// in the type, and there is no later widening to break the contract.
 	Channels SenderProfileChannelsParam `json:"channels,omitzero"`
 	// The compliance values a market registers with. `brand` and `campaign` apply to
-	// US `TEN_DLC`; other markets fill this map with the document keys their own
-	// requirements name.
+	// US `TEN_DLC`; other markets use keys from their own requirements for answers.
+	// Upload files separately.
 	Compliance MarketComplianceParam `json:"compliance,omitzero"`
 	paramObj
 }
@@ -998,8 +995,8 @@ type SenderProfileUpdateParams struct {
 	Notifications param.Opt[string] `json:"notifications,omitzero"`
 	ShortName     param.Opt[string] `json:"short_name,omitzero"`
 	Name          param.Opt[string] `json:"name,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	paramObj
