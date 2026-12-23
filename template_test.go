@@ -54,7 +54,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 					},
 					Media: []sentdm.TemplateMediaItemParam{{
 						MediaType: sentdm.String("mediaType"),
-						URL:       sentdm.String("url"),
+						URL:       sentdm.String("https://example.com"),
 					}},
 					Subject: sentdm.String("subject"),
 				},
@@ -156,7 +156,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 					PhoneNumber:    "x",
 					QuickReplyType: "x",
 					Text:           "text",
-					URL:            "url",
+					URL:            "https://",
 					URLType:        "x",
 					Variables: []sentdm.TemplateVariableParam{{
 						Name: "x",
@@ -182,7 +182,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 			}},
 			DefinitionVersion: sentdm.String("1.0"),
 			Footer: sentdm.TemplateFooterParam{
-				Template: "template",
+				Template: "P",
 				Type:     sentdm.String("type"),
 				Variables: []sentdm.TemplateVariableParam{{
 					Name: "x",
@@ -201,7 +201,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 			},
 			Header: sentdm.TemplateHeaderParam{
 				Template:   "template",
-				ExampleURL: sentdm.String("example_url"),
+				ExampleURL: sentdm.String("https://example.com"),
 				Location: sentdm.TemplateHeaderLocationParam{
 					Address:   "x",
 					Latitude:  "x",
@@ -312,7 +312,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 						},
 						Media: []sentdm.TemplateMediaItemParam{{
 							MediaType: sentdm.String("mediaType"),
-							URL:       sentdm.String("url"),
+							URL:       sentdm.String("https://example.com"),
 						}},
 						Subject: sentdm.String("subject"),
 					},
@@ -401,7 +401,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 						PhoneNumber:    "x",
 						QuickReplyType: "x",
 						Text:           "text",
-						URL:            "url",
+						URL:            "https://",
 						URLType:        "x",
 						Variables: []sentdm.TemplateVariableParam{{
 							Name: "x",
@@ -427,7 +427,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 				}},
 				DefinitionVersion: sentdm.String("definitionVersion"),
 				Footer: sentdm.TemplateFooterParam{
-					Template: "template",
+					Template: "P",
 					Type:     sentdm.String("type"),
 					Variables: []sentdm.TemplateVariableParam{{
 						Name: "x",
@@ -446,7 +446,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 				},
 				Header: sentdm.TemplateHeaderParam{
 					Template:   "template",
-					ExampleURL: sentdm.String("example_url"),
+					ExampleURL: sentdm.String("https://example.com"),
 					Location: sentdm.TemplateHeaderLocationParam{
 						Address:   "x",
 						Latitude:  "x",
@@ -504,8 +504,8 @@ func TestTemplateListWithOptionalParams(t *testing.T) {
 	_, err := client.Templates.List(context.TODO(), sentdm.TemplateListParams{
 		Category:            sentdm.String("category"),
 		IsWelcomePlayground: sentdm.Bool(true),
-		Page:                sentdm.Int(0),
-		PageSize:            sentdm.Int(0),
+		Page:                sentdm.Int(1),
+		PageSize:            sentdm.Int(1),
 		Search:              sentdm.String("search"),
 		Status:              sentdm.String("status"),
 		XProfileID:          sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),

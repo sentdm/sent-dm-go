@@ -56,26 +56,25 @@ func NewProfileService(opts ...option.RequestOption) (r ProfileService) {
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
 // Creates a new sender profile within an organization. Profiles represent
 // different brands, departments, or use cases, each with their own messaging
-// configuration and settings. Requires admin role in the organization.
+// configuration and settings. Requires admin role in the organization: a signed-in
+// admin, or an API key issued with the admin role.
 //
 // ## WhatsApp Business Account
 //
-// Every profile owns its own WhatsApp Business Account — accounts are never shared
-// between profiles or inherited from the organization. Provide a
-// `whatsapp_business_account` object with `waba_id`, `phone_number_id`, and
-// `access_token`. Obtain these from Meta Business Manager by creating a System
-// User with `whatsapp_business_messaging` and `whatsapp_business_management`
-// permissions.
+// To connect WhatsApp, provide `whatsapp_business_account` with `waba_id` and
+// `access_token`. You can also supply `phone_number_id` for an existing number.
+// Obtain these from Meta Business Manager by creating a System User with
+// `whatsapp_business_messaging` and `whatsapp_business_management` permissions.
 //
-// Omit the field and the profile is created without WhatsApp, staying incomplete
-// until it has an account of its own.
+// Omit the object to create a profile without WhatsApp. The organization’s account
+// is never inherited. Only creation with credentials returns a live `waba_id`.
+// Profile reads and updates omit it. Sandbox creation can return a placeholder ID.
 //
 // ## Brand
 //
@@ -84,11 +83,10 @@ func NewProfileService(opts ...option.RequestOption) (r ProfileService) {
 //
 // ## Payment Details
 //
-// When `billing_model` is `"profile"` or `"profile_and_organization"` you may
-// include a `payment_details` object containing the card number, expiry (MM/YY),
-// CVC, and billing ZIP code. Payment details are **never stored** on our servers
-// and are forwarded directly to the payment processor. Providing `payment_details`
-// when `billing_model` is `"organization"` is not allowed.
+// `billing_model` defaults to `profile`. Explicit `profile` and
+// `profile_and_organization` require `billing_contact` for validation. This legacy
+// route does not save an invoice recipient or register a card. Omit
+// `payment_details` and manage payment methods in the dashboard.
 //
 // Deprecated: deprecated
 func (r *ProfileService) New(ctx context.Context, params ProfileNewParams, opts ...option.RequestOption) (res *APIResponseOfProfileDetail, err error) {
@@ -105,8 +103,7 @@ func (r *ProfileService) New(ctx context.Context, params ProfileNewParams, opts 
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -130,13 +127,18 @@ func (r *ProfileService) Get(ctx context.Context, profileID string, query Profil
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
 // Updates a profile's configuration and settings. Requires admin role in the
-// organization. Only provided fields will be updated (partial update).
+// organization: a signed-in admin, or an API key issued with the admin role.
+// Supply at least one supported change. An SMS number can be changed on its own.
+// Number transfers involve separate operations. If release or association fails,
+// other profile edits may already be saved and the old number may have been
+// released. Check assignments before retrying. Replace an existing US SMS sender
+// with a US number. Blank SMS input is ignored. Set `short_name` to `""` to clear
+// it. Omission, null and whitespace-only input leave it unchanged.
 //
 // ## Brand Management
 //
@@ -148,11 +150,11 @@ func (r *ProfileService) Get(ctx context.Context, profileID string, query Profil
 //
 // ## Payment Details
 //
-// When `billing_model` is `"profile"` or `"profile_and_organization"` you may
-// include a `payment_details` object containing the card number, expiry (MM/YY),
-// CVC, and billing ZIP code. Payment details are **never stored** on our servers
-// and are forwarded directly to the payment processor. Providing `payment_details`
-// when `billing_model` is `"organization"` is not allowed.
+// Only `billing_model` changes billing. Switching to `profile` or
+// `profile_and_organization` requires `billing_contact`. It is validated for
+// compatibility but does not change the invoice recipient. A request with only
+// `billing_contact` returns `400`. Do not send `payment_details`: this route does
+// not register a card. Manage payment methods in the dashboard.
 //
 // ## Deprecated fields
 //
@@ -161,9 +163,8 @@ func (r *ProfileService) Get(ctx context.Context, profileID string, query Profil
 // another profile's number, because two profiles behind one sender makes an
 // inbound reply and a delivery receipt ambiguous about whose they are.
 //
-// Sending either **changes nothing and still returns `200`** — they are kept on
-// the contract so an existing integration keeps working. Reads carry both keys too
-// and always answer `null`, which is how you can confirm the value did not take.
+// Neither field counts as a change. Sending only retired fields returns `400`.
+// Both read back as `null`.
 //
 // Give the profile a sender of its own instead — `POST /v3/channels/sms` or
 // `POST /v3/channels/whatsapp`, sent with the `x-profile-id` header naming it.
@@ -187,8 +188,7 @@ func (r *ProfileService) Update(ctx context.Context, profileID string, params Pr
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -209,16 +209,15 @@ func (r *ProfileService) List(ctx context.Context, query ProfileListParams, opts
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
 // Soft deletes a sender profile. The profile will be marked as deleted but data is
-// retained. Anything it still held is released first: phone numbers return to our
-// inventory and can go to whoever asks next, its own WhatsApp account is
-// deregistered, and its routing rules stop being used. Requires admin role in the
-// organization.
+// retained. Resource cleanup is best effort. Numbers may remain assigned. WhatsApp
+// deregistration is attempted only for the last live account using the number.
+// Requires admin role in the organization: a signed-in admin, or an API key issued
+// with the admin role.
 //
 // A number it holds that your WhatsApp Business Account still carries refuses the
 // delete with a `409 CONFLICT_012`, and nothing is deleted: the number would
@@ -244,26 +243,24 @@ func (r *ProfileService) Delete(ctx context.Context, profileID string, params Pr
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
-// Final step in the profile compliance workflow. Validates all prerequisites (KYC,
-// brand, campaigns, required documents), connects the profile to the SMS and
-// WhatsApp channels, and marks it onboarded. Prerequisites are always validated
-// first: if any fail the call returns 400 naming every unmet one, and nothing is
-// started. If they pass and the profile is already onboarded, the call returns 200
-// and does nothing. Otherwise it returns 202 and calls the provided webhook URL
-// when background processing finishes.
+// Checks setup prerequisites in order. A failure returns 400 at that step; correct
+// it and retry to check the remaining steps. An already onboarded profile that
+// passes the initial checks returns 200. Otherwise a successful request returns
+// 202 and starts background provisioning. Sent attempts to report the outcome to
+// `webHookUrl`. A 202 does not guarantee activation or callback delivery.
 //
-// Callable with the organization's API key or the profile's own key. The key's
-// user must be an admin or owner of the profile, or of the organization it belongs
-// to.
+// Requires admin role: a signed-in admin, or an API key issued with the admin
+// role. The key can be the organization's or the profile's own, and its account
+// must be an admin or owner of the profile, or of the organization it belongs to.
+// The key a new profile is issued is a developer key and is refused.
 //
-// Prerequisites (all but the last are checked before the already-onboarded
-// short-circuit, matching the previous contract; the last is checked after it, so
-// a profile that is already onboarded is never rejected by it):
+// Live setup checks the following prerequisites. The last check applies only to
+// profiles that still need onboarding. Sandbox returns a simulated 202 after
+// access checks and skips provisioning.
 //
 //   - Profile must have a name, short name, and description (short name max 50
 //     characters, description max 5000)
@@ -272,20 +269,18 @@ func (r *ProfileService) Delete(ctx context.Context, profileID string, params Pr
 //   - A brand is required, either on the profile or inherited from the parent
 //     organization
 //   - TCR applications must have at least one campaign, own or inherited
-//   - Destination countries marked as main must have their required compliance
-//     documents uploaded
+//   - Main destinations outside the US must satisfy the applicable document groups
 //   - TCR applications must state whether they inherit the organization's TCR brand
 //     and campaign
 //
 // Outcome:
 //
-//   - Once the prerequisites pass and background processing succeeds, the profile's
-//     conversionFlowStatus becomes ONBOARDED and its public status reads `approved`
-//   - A profile with no WhatsApp channel, or one still awaiting TCR registration or
-//     country documents, is onboarded like any other. Those are answered by the
-//     brand and campaign records, not by a status on the profile
-//   - If background processing fails, the profile keeps the status it already had
-//     and the webhook reports the reason
+//   - Successful onboarding sets the profile's public status to `approved`. Check
+//     the brand, campaigns and channels separately for registration and
+//     availability.
+//   - A profile can complete setup without WhatsApp.
+//   - If the callback does not arrive, read the profile before retrying. A failed
+//     attempt can leave some setup steps complete.
 //
 // Deprecated: deprecated
 func (r *ProfileService) Complete(ctx context.Context, profileID string, params ProfileCompleteParams, opts ...option.RequestOption) (res *APIResponseOfProfileCompletionResult, err error) {
@@ -410,12 +405,14 @@ func (r *BillingContact) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Billing contact information for a profile. Required when billing_model is
-// "profile" or "profile_and_organization".
+// Legacy contact validated on explicit profile billing selections at creation and
+// on switches to profile billing. Supplying a contact does not update invoice
+// delivery.
 //
 // The properties Email, Name are required.
 type BillingContactInfoParam struct {
-	// Email address where invoices will be sent (required)
+	// Required for validation. This legacy field does not change the invoice
+	// recipient.
 	Email string `json:"email" api:"required" format:"email"`
 	// Full name of the billing contact or company (required)
 	Name string `json:"name" api:"required"`
@@ -607,7 +604,7 @@ type BrandContact struct {
 	Email string `json:"email" api:"nullable"`
 	// Primary contact name
 	Name string `json:"name"`
-	// Contact phone number in E.164 format
+	// Contact phone as submitted. No specific format is enforced.
 	Phone string `json:"phone" api:"nullable"`
 	// Contact phone country code (e.g., "1" for US)
 	PhoneCountryCode string `json:"phone_country_code" api:"nullable"`
@@ -820,8 +817,8 @@ func (r *PaymentDetailsParam) UnmarshalJSON(data []byte) error {
 type ProfileCompletionResult struct {
 	// Human-readable message describing the result.
 	Message string `json:"message"`
-	// Current process status of the profile (e.g., "completed", "submitted",
-	// "in_progress").
+	// An already onboarded profile returns 200 with status approved. New background
+	// work returns a separate 202 response.
 	Status string `json:"status"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -848,7 +845,7 @@ type ProfileDetail struct {
 	//
 	// Deprecated: deprecated
 	AllowContactSharing bool `json:"allow_contact_sharing" api:"nullable"`
-	// Whether number changes are allowed during onboarding
+	// Whether number changes are allowed during onboarding. Populated on writes only.
 	AllowNumberChangeDuringOnboarding bool `json:"allow_number_change_during_onboarding" api:"nullable"`
 	// Always false. A profile no longer shares templates with sibling profiles.
 	// Retained so existing v3 clients reading allow_template_sharing keep
@@ -891,7 +888,7 @@ type ProfileDetail struct {
 	Name string `json:"name"`
 	// Parent organization ID
 	OrganizationID string `json:"organization_id" api:"nullable" format:"uuid"`
-	// Direct SMS phone number
+	// SMS number when available on create or update. Unset on list and detail reads.
 	SendingPhoneNumber string `json:"sending_phone_number" api:"nullable"`
 	// Deprecated. Always null. Sender borrowing is gone: a profile no longer points at
 	// another profile for its SMS sender, and every profile owns the sender it sends
@@ -916,14 +913,15 @@ type ProfileDetail struct {
 	// Profile short name/abbreviation. 3–11 characters: letters, numbers, and spaces
 	// only, with at least one letter.
 	ShortName string `json:"short_name" api:"nullable"`
-	// Profile setup status: incomplete, pending_review, approved, rejected
+	// Profile setup status: incomplete, processing, pending_review or approved.
 	Status string `json:"status"`
 	// When the profile was last updated
 	UpdatedAt time.Time `json:"updated_at" api:"nullable" format:"date-time"`
-	// WhatsApp Business Account ID associated with this profile. Present whether the
-	// WABA is inherited from the organization or configured directly.
+	// WhatsApp Business Account ID on live creation with supplied credentials. Unset
+	// on reads and updates.
 	WabaID string `json:"waba_id" api:"nullable"`
-	// Direct WhatsApp phone number
+	// WhatsApp number when available on create or update. Unset on list and detail
+	// reads.
 	WhatsappPhoneNumber string `json:"whatsapp_phone_number" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1066,18 +1064,19 @@ type ProfileNewParams struct {
 	AllowContactSharing  param.Opt[bool] `json:"allow_contact_sharing,omitzero"`
 	AllowTemplateSharing param.Opt[bool] `json:"allow_template_sharing,omitzero"`
 	// Billing model: profile, organization, or profile_and_organization (default:
-	// profile).
+	// profile). Explicitly selecting either profile billing model requires
+	// billing_contact. Omitting the model does not.
 	//
 	//   - "organization": the organization's billing details are used; no profile-level
 	//     billing info needed.
-	//   - "profile": the profile is billed independently; billing_contact is required.
+	//   - "profile": the profile is billed independently.
 	//   - "profile_and_organization": the profile is billed first with the organization
-	//     as fallback; billing_contact is required.
+	//     as fallback.
 	BillingModel param.Opt[string] `json:"billing_model,omitzero"`
 	// Profile description (optional)
 	Description param.Opt[string] `json:"description,omitzero"`
 	// Profile icon URL (optional)
-	Icon            param.Opt[string] `json:"icon,omitzero"`
+	Icon            param.Opt[string] `json:"icon,omitzero" format:"uri"`
 	InheritContacts param.Opt[bool]   `json:"inherit_contacts,omitzero"`
 	// Whether this profile inherits TCR brand from organization (default: false)
 	InheritTcrBrand param.Opt[bool] `json:"inherit_tcr_brand,omitzero"`
@@ -1090,25 +1089,24 @@ type ProfileNewParams struct {
 	ShortName param.Opt[string] `json:"short_name,omitzero"`
 	// Profile name (required)
 	Name param.Opt[string] `json:"name,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	// Direct WhatsApp Business Account credentials for a profile. Use this when the
-	// profile should have its own WhatsApp Business Account instead of inheriting from
-	// the organization. Credentials must be obtained from Meta Business Manager by
-	// creating a System User with whatsapp_business_messaging and
-	// whatsapp_business_management scopes.
+	// Direct WhatsApp Business Account credentials for a profile. An omitted account
+	// leaves WhatsApp unconfigured; it is never inherited. Credentials must be
+	// obtained from Meta Business Manager by creating a System User with
+	// whatsapp_business_messaging and whatsapp_business_management scopes.
 	WhatsappBusinessAccount ProfileNewParamsWhatsappBusinessAccount `json:"whatsapp_business_account,omitzero"`
-	// Billing contact information for a profile. Required when billing_model is
-	// "profile" or "profile_and_organization".
+	// Legacy contact validated on explicit profile billing selections at creation and
+	// on switches to profile billing. Supplying a contact does not update invoice
+	// delivery.
 	BillingContact BillingContactInfoParam `json:"billing_contact,omitzero"`
 	// Brand and KYC data grouped into contact, business, and compliance sections
 	Brand BrandsBrandDataParam `json:"brand,omitzero"`
-	// Payment card details for this profile (optional). Accepted when billing_model is
-	// "profile" or "profile_and_organization". Not persisted on our servers —
-	// forwarded to the payment processor.
+	// Deprecated. Omit this field. No card is registered or forwarded to a payment
+	// processor.
 	PaymentDetails PaymentDetailsParam `json:"payment_details,omitzero"`
 	paramObj
 }
@@ -1121,11 +1119,10 @@ func (r *ProfileNewParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Direct WhatsApp Business Account credentials for a profile. Use this when the
-// profile should have its own WhatsApp Business Account instead of inheriting from
-// the organization. Credentials must be obtained from Meta Business Manager by
-// creating a System User with whatsapp_business_messaging and
-// whatsapp_business_management scopes.
+// Direct WhatsApp Business Account credentials for a profile. An omitted account
+// leaves WhatsApp unconfigured; it is never inherited. Credentials must be
+// obtained from Meta Business Manager by creating a System User with
+// whatsapp_business_messaging and whatsapp_business_management scopes.
 //
 // The properties AccessToken, WabaID are required.
 type ProfileNewParamsWhatsappBusinessAccount struct {
@@ -1172,17 +1169,18 @@ type ProfileUpdateParams struct {
 	AllowNumberChangeDuringOnboarding param.Opt[bool] `json:"allow_number_change_during_onboarding,omitzero"`
 	AllowTemplateSharing              param.Opt[bool] `json:"allow_template_sharing,omitzero"`
 	// Billing model: profile, organization, or profile_and_organization (optional).
+	// Switching to either profile billing model requires billing_contact.
 	//
 	//   - "organization": the organization's billing details are used; no profile-level
 	//     billing info needed.
-	//   - "profile": the profile is billed independently; billing_contact is required.
+	//   - "profile": the profile is billed independently.
 	//   - "profile_and_organization": the profile is billed first with the organization
-	//     as fallback; billing_contact is required.
+	//     as fallback.
 	BillingModel param.Opt[string] `json:"billing_model,omitzero"`
 	// Profile description (optional)
 	Description param.Opt[string] `json:"description,omitzero"`
 	// Profile icon URL (optional)
-	Icon            param.Opt[string] `json:"icon,omitzero"`
+	Icon            param.Opt[string] `json:"icon,omitzero" format:"uri"`
 	InheritContacts param.Opt[bool]   `json:"inherit_contacts,omitzero"`
 	// Whether this profile inherits TCR brand from organization (optional)
 	InheritTcrBrand param.Opt[bool] `json:"inherit_tcr_brand,omitzero"`
@@ -1191,48 +1189,37 @@ type ProfileUpdateParams struct {
 	InheritTemplates   param.Opt[bool] `json:"inherit_templates,omitzero"`
 	// Profile name (optional)
 	Name param.Opt[string] `json:"name,omitzero"`
-	// Direct phone number for SMS sending (optional)
+	// Direct phone number for SMS sending (optional). Replace a US sender with another
+	// US number. Blank input leaves the current number in place and does not count as
+	// a change.
 	SendingPhoneNumber param.Opt[string] `json:"sending_phone_number,omitzero"`
 	// Deprecated. Accepted and ignored. Sender borrowing is gone: a profile cannot
-	// send from another profile's SMS number. Supplying this changes nothing and the
-	// request still succeeds.
-	//
-	// Bound rather than dropped so the property survives on the wire and in a
-	// generated client — an SDK that assigns it keeps compiling, which is the
-	// compatibility this exists for. It is deliberately not refused: a 400 here would
-	// break an integration that is otherwise working, and the capability it asks for
-	// is gone either way.
-	//
-	// The trade-off, stated plainly. A caller asking for borrowing is told it
-	// succeeded when nothing happened. What makes that survivable is the read:
-	// sending_phone_number_profile_id comes back null on every profile, so a caller
-	// that checks its own write can see it did not take. Every request that carries
-	// one is logged, so we can tell when nobody is sending it any more and the field
-	// can go for real.
+	// send from another profile's SMS number. This field reads back as null. A request
+	// with only retired fields returns 400.
 	//
 	// Give the profile a sender of its own instead: POST /v3/channels/sms with the
 	// x-profile-id header naming it.
 	SendingPhoneNumberProfileID    param.Opt[string] `json:"sending_phone_number_profile_id,omitzero" format:"uuid"`
 	SendingWhatsappNumberProfileID param.Opt[string] `json:"sending_whatsapp_number_profile_id,omitzero" format:"uuid"`
-	// Profile short name/abbreviation (optional). Must be 3–11 characters, contain
-	// only letters, numbers, and spaces, and include at least one letter. Example:
-	// "SALES", "Mkt 2", "Support1".
+	// Set to an empty string to clear. Omit or send null to leave unchanged. A new
+	// name must be 3–11 ASCII letters, digits and spaces, including at least one
+	// letter. Whitespace alone is ignored.
 	ShortName param.Opt[string] `json:"short_name,omitzero"`
 	// Direct phone number for WhatsApp sending (optional)
 	WhatsappPhoneNumber param.Opt[string] `json:"whatsapp_phone_number,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	// Billing contact information for a profile. Required when billing_model is
-	// "profile" or "profile_and_organization".
+	// Legacy contact validated on explicit profile billing selections at creation and
+	// on switches to profile billing. Supplying a contact does not update invoice
+	// delivery.
 	BillingContact BillingContactInfoParam `json:"billing_contact,omitzero"`
 	// Brand and KYC data grouped into contact, business, and compliance sections
 	Brand BrandsBrandDataParam `json:"brand,omitzero"`
-	// Payment card details for this profile (optional). Accepted when billing_model is
-	// "profile" or "profile_and_organization". Not persisted on our servers —
-	// forwarded to the payment processor.
+	// Deprecated. Omit this field. No card is registered or forwarded to a payment
+	// processor.
 	PaymentDetails PaymentDetailsParam `json:"payment_details,omitzero"`
 	paramObj
 }
@@ -1251,8 +1238,8 @@ type ProfileListParams struct {
 }
 
 type ProfileDeleteParams struct {
-	MutationRequest MutationRequestParam
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	MutationRequest MutationRequestParam
 	paramObj
 }
 
@@ -1264,10 +1251,11 @@ func (r *ProfileDeleteParams) UnmarshalJSON(data []byte) error {
 }
 
 type ProfileCompleteParams struct {
-	// Webhook URL to call when profile completion finishes (success or failure)
+	// Public HTTPS callback. Local and private destinations, numeric host shortcuts
+	// and restricted ports are rejected.
 	WebHookURL string `json:"webHookUrl" api:"required" format:"uri"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

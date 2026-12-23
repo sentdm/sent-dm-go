@@ -332,9 +332,9 @@ type Call struct {
 	EndedAt time.Time `json:"ended_at" api:"nullable" format:"date-time"`
 	// Why the call did not complete: callback_timeout, invalid_answer,
 	// insufficient_balance, payment_method_missing, destination_blocked,
-	// callback_not_configured, rejected, no_answer, or for an agent call agent_busy or
-	// agent_unreachable. Null while the call is live, when it completed, and when it
-	// failed without a recorded reason
+	// callback_not_configured, concurrent_call_limit, rejected, no_answer, or for an
+	// agent call agent_busy or agent_unreachable. Null while the call is live, when it
+	// completed, and when it failed without a recorded reason.
 	FailureReason string `json:"failure_reason" api:"nullable"`
 	// One end of a call
 	From CallParty `json:"from"`
@@ -599,10 +599,10 @@ type VoiceCallListRecordingsParams struct {
 }
 
 type VoiceCallRecordParams struct {
-	// start to begin recording, stop to end it
+	// start or stop, trimmed and matched ignoring case.
 	Action param.Opt[string] `json:"action,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
