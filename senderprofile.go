@@ -13,7 +13,6 @@ import (
 
 	"github.com/sentdm/sent-dm-go/internal/apijson"
 	"github.com/sentdm/sent-dm-go/internal/apiquery"
-	shimjson "github.com/sentdm/sent-dm-go/internal/encoding/json"
 	"github.com/sentdm/sent-dm-go/internal/requestconfig"
 	"github.com/sentdm/sent-dm-go/option"
 	"github.com/sentdm/sent-dm-go/packages/pagination"
@@ -436,7 +435,7 @@ func (r *SenderProfileService) ListAutoPaging(ctx context.Context, query SenderP
 // the account — deregister **and** delete it in WhatsApp Manager, then try again.
 // A `409 CONFLICT_013` means we could not read the account, so we cannot tell
 // either way.
-func (r *SenderProfileService) Delete(ctx context.Context, id string, body SenderProfileDeleteParams, opts ...option.RequestOption) (err error) {
+func (r *SenderProfileService) Delete(ctx context.Context, id string, opts ...option.RequestOption) (err error) {
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
 	if id == "" {
@@ -444,7 +443,7 @@ func (r *SenderProfileService) Delete(ctx context.Context, id string, body Sende
 		return err
 	}
 	path := fmt.Sprintf("v3/sender-profiles/%s", id)
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, body, nil, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, nil, nil, opts...)
 	return err
 }
 
@@ -735,7 +734,10 @@ func (r *SenderProfileChannelsParam) UnmarshalJSON(data []byte) error {
 // ...fields... } — full form. All required fields must be present; the agent is
 // created alongside the profile in one call. Omitting opt_in_screenshot_url is
 // allowed.
+//
+// The property Description is required.
 type SenderProfileRcsParam struct {
+	Description                string            `json:"description" api:"required"`
 	AgentUseCase               param.Opt[string] `json:"agent_use_case,omitzero"`
 	BannerURL                  param.Opt[string] `json:"banner_url,omitzero"`
 	BillingCategory            param.Opt[string] `json:"billing_category,omitzero"`
@@ -761,7 +763,6 @@ type SenderProfileRcsParam struct {
 	StopMessage           param.Opt[string] `json:"stop_message,omitzero"`
 	TermsAndConditionsURL param.Opt[string] `json:"terms_and_conditions_url,omitzero"`
 	WebsiteURL            param.Opt[string] `json:"website_url,omitzero"`
-	Description           param.Opt[string] `json:"description,omitzero"`
 	SampleMessages        []string          `json:"sample_messages,omitzero"`
 	// The registered address of the company behind the agent.
 	OfficialAddress RcsAddressParam `json:"official_address,omitzero"`
@@ -1024,16 +1025,4 @@ func (r SenderProfileListParams) URLQuery() (v url.Values, err error) {
 		ArrayFormat:  apiquery.ArrayQueryFormatComma,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,
 	})
-}
-
-type SenderProfileDeleteParams struct {
-	MutationRequest MutationRequestParam
-	paramObj
-}
-
-func (r SenderProfileDeleteParams) MarshalJSON() (data []byte, err error) {
-	return shimjson.Marshal(r.MutationRequest)
-}
-func (r *SenderProfileDeleteParams) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
 }

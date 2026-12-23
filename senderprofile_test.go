@@ -34,6 +34,7 @@ func TestSenderProfileNewWithOptionalParams(t *testing.T) {
 		},
 		Channels: sentdm.SenderProfileChannelsParam{
 			Rcs: sentdm.SenderProfileRcsParam{
+				Description:                "P",
 				AgentUseCase:               sentdm.String("P"),
 				BannerURL:                  sentdm.String("https://"),
 				BillingCategory:            sentdm.String("billing_category"),
@@ -46,7 +47,6 @@ func TestSenderProfileNewWithOptionalParams(t *testing.T) {
 				ContactNameAndTitle:        sentdm.String("P"),
 				CustomerSupportEmail:       sentdm.String("P"),
 				CustomerSupportPhoneNumber: sentdm.String("P"),
-				Description:                sentdm.String("P"),
 				DisplayName:                sentdm.String("P"),
 				EntityType:                 sentdm.String("P"),
 				HelpMessage:                sentdm.String("P"),
@@ -220,7 +220,7 @@ func TestSenderProfileListWithOptionalParams(t *testing.T) {
 	}
 }
 
-func TestSenderProfileDeleteWithOptionalParams(t *testing.T) {
+func TestSenderProfileDelete(t *testing.T) {
 	t.Skip("Mock server tests are disabled")
 	baseURL := "http://localhost:4010"
 	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
@@ -233,15 +233,7 @@ func TestSenderProfileDeleteWithOptionalParams(t *testing.T) {
 		option.WithBaseURL(baseURL),
 		option.WithAPIKey("My API Key"),
 	)
-	err := client.SenderProfiles.Delete(
-		context.TODO(),
-		"182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
-		sentdm.SenderProfileDeleteParams{
-			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
-			},
-		},
-	)
+	err := client.SenderProfiles.Delete(context.TODO(), "182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e")
 	if err != nil {
 		var apierr *sentdm.Error
 		if errors.As(err, &apierr) {

@@ -655,7 +655,7 @@ type TemplateBodyContent struct {
 	// Example: "Hello {{0:variable}}! Welcome to {{1:variable}}. We are glad to have
 	// you on board." — two variables, so at least five words are required, and the
 	// copy after the final variable contains letters.
-	Template string `json:"template"`
+	Template string `json:"template" api:"required"`
 	// The type of body content. Defaults to "text" when omitted, which also fills it
 	// in when reading stored bodies saved without it; the template editor refuses to
 	// load a body with no type.
@@ -688,11 +688,8 @@ func (r TemplateBodyContent) ToParam() TemplateBodyContentParam {
 	return param.Override[TemplateBodyContentParam](json.RawMessage(r.RawJSON()))
 }
 
+// The property Template is required.
 type TemplateBodyContentParam struct {
-	// The type of body content. Defaults to "text" when omitted, which also fills it
-	// in when reading stored bodies saved without it; the template editor refuses to
-	// load a body with no type.
-	Type param.Opt[string] `json:"type,omitzero"`
 	// The body copy, with variables written as {{index:variable}}.
 	//
 	// Up to 1,024 characters for multiChannel, sms and whatsapp, 1,600 for mms and
@@ -710,7 +707,11 @@ type TemplateBodyContentParam struct {
 	// Example: "Hello {{0:variable}}! Welcome to {{1:variable}}. We are glad to have
 	// you on board." — two variables, so at least five words are required, and the
 	// copy after the final variable contains letters.
-	Template param.Opt[string] `json:"template,omitzero"`
+	Template string `json:"template" api:"required"`
+	// The type of body content. Defaults to "text" when omitted, which also fills it
+	// in when reading stored bodies saved without it; the template editor refuses to
+	// load a body with no type.
+	Type param.Opt[string] `json:"type,omitzero"`
 	// The variables referenced by the body copy, one entry per {{index:variable}}
 	// placeholder.
 	Variables []TemplateVariableParam `json:"variables,omitzero"`
@@ -792,15 +793,11 @@ func (r *TemplateButtonParam) UnmarshalJSON(data []byte) error {
 }
 
 type TemplateButtonProps struct {
-	ActiveFor      int64  `json:"activeFor"`
-	AutofillText   string `json:"autofillText" api:"nullable"`
-	CountryCode    string `json:"countryCode"`
-	OfferCode      string `json:"offerCode"`
-	OtpType        string `json:"otpType" api:"nullable"`
-	PackageName    string `json:"packageName" api:"nullable"`
-	PhoneNumber    string `json:"phoneNumber"`
-	QuickReplyType string `json:"quickReplyType"`
-	SignatureHash  string `json:"signatureHash" api:"nullable"`
+	ActiveFor      int64  `json:"activeFor" api:"required"`
+	CountryCode    string `json:"countryCode" api:"required"`
+	OfferCode      string `json:"offerCode" api:"required"`
+	PhoneNumber    string `json:"phoneNumber" api:"required"`
+	QuickReplyType string `json:"quickReplyType" api:"required"`
 	// The button's label. Required for every button type, and capped at
 	// TemplateContentLimits.MaxButtonTextLength (25) characters.
 	//
@@ -812,30 +809,34 @@ type TemplateButtonProps struct {
 	//
 	// AUTHENTICATION OTP buttons are the exception: Meta auto-localizes their label
 	// from the template language, and the converter drops whatever text was sent.
-	Text string `json:"text"`
+	Text string `json:"text" api:"required"`
 	// Static URLs have no variables. A dynamic URL ends in its single variable
 	// placeholder.
-	URL     string `json:"url"`
-	URLType string `json:"urlType"`
+	URL     string `json:"url" api:"required"`
+	URLType string `json:"urlType" api:"required"`
 	// Variables embedded in a dynamic URL button (only when UrlType = dynamic). Count
 	// is capped by TemplateContentLimits.MaxUrlButtonVariables; the placeholder must
 	// appear at the end of Url (validated in TemplateDefinitionValidator).
-	Variables []TemplateVariable `json:"variables"`
+	Variables     []TemplateVariable `json:"variables" api:"required"`
+	AutofillText  string             `json:"autofillText" api:"nullable"`
+	OtpType       string             `json:"otpType" api:"nullable"`
+	PackageName   string             `json:"packageName" api:"nullable"`
+	SignatureHash string             `json:"signatureHash" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		ActiveFor      respjson.Field
-		AutofillText   respjson.Field
 		CountryCode    respjson.Field
 		OfferCode      respjson.Field
-		OtpType        respjson.Field
-		PackageName    respjson.Field
 		PhoneNumber    respjson.Field
 		QuickReplyType respjson.Field
-		SignatureHash  respjson.Field
 		Text           respjson.Field
 		URL            respjson.Field
 		URLType        respjson.Field
 		Variables      respjson.Field
+		AutofillText   respjson.Field
+		OtpType        respjson.Field
+		PackageName    respjson.Field
+		SignatureHash  respjson.Field
 		ExtraFields    map[string]respjson.Field
 		raw            string
 	} `json:"-"`
@@ -856,16 +857,14 @@ func (r TemplateButtonProps) ToParam() TemplateButtonPropsParam {
 	return param.Override[TemplateButtonPropsParam](json.RawMessage(r.RawJSON()))
 }
 
+// The properties ActiveFor, CountryCode, OfferCode, PhoneNumber, QuickReplyType,
+// Text, URL, URLType, Variables are required.
 type TemplateButtonPropsParam struct {
-	AutofillText   param.Opt[string] `json:"autofillText,omitzero"`
-	OtpType        param.Opt[string] `json:"otpType,omitzero"`
-	PackageName    param.Opt[string] `json:"packageName,omitzero"`
-	SignatureHash  param.Opt[string] `json:"signatureHash,omitzero"`
-	ActiveFor      param.Opt[int64]  `json:"activeFor,omitzero"`
-	CountryCode    param.Opt[string] `json:"countryCode,omitzero"`
-	OfferCode      param.Opt[string] `json:"offerCode,omitzero"`
-	PhoneNumber    param.Opt[string] `json:"phoneNumber,omitzero"`
-	QuickReplyType param.Opt[string] `json:"quickReplyType,omitzero"`
+	ActiveFor      int64  `json:"activeFor" api:"required"`
+	CountryCode    string `json:"countryCode" api:"required"`
+	OfferCode      string `json:"offerCode" api:"required"`
+	PhoneNumber    string `json:"phoneNumber" api:"required"`
+	QuickReplyType string `json:"quickReplyType" api:"required"`
 	// The button's label. Required for every button type, and capped at
 	// TemplateContentLimits.MaxButtonTextLength (25) characters.
 	//
@@ -877,15 +876,19 @@ type TemplateButtonPropsParam struct {
 	//
 	// AUTHENTICATION OTP buttons are the exception: Meta auto-localizes their label
 	// from the template language, and the converter drops whatever text was sent.
-	Text param.Opt[string] `json:"text,omitzero"`
+	Text string `json:"text" api:"required"`
 	// Static URLs have no variables. A dynamic URL ends in its single variable
 	// placeholder.
-	URL     param.Opt[string] `json:"url,omitzero"`
-	URLType param.Opt[string] `json:"urlType,omitzero"`
+	URL     string `json:"url" api:"required"`
+	URLType string `json:"urlType" api:"required"`
 	// Variables embedded in a dynamic URL button (only when UrlType = dynamic). Count
 	// is capped by TemplateContentLimits.MaxUrlButtonVariables; the placeholder must
 	// appear at the end of Url (validated in TemplateDefinitionValidator).
-	Variables []TemplateVariableParam `json:"variables,omitzero"`
+	Variables     []TemplateVariableParam `json:"variables,omitzero" api:"required"`
+	AutofillText  param.Opt[string]       `json:"autofillText,omitzero"`
+	OtpType       param.Opt[string]       `json:"otpType,omitzero"`
+	PackageName   param.Opt[string]       `json:"packageName,omitzero"`
+	SignatureHash param.Opt[string]       `json:"signatureHash,omitzero"`
 	paramObj
 }
 
@@ -1042,6 +1045,9 @@ func (r *TemplateFooterParam) UnmarshalJSON(data []byte) error {
 
 // Header section of a message template
 type TemplateHeader struct {
+	// The header template text with optional variable placeholders (e.g., "Welcome to
+	// {{0:variable}}")
+	Template string `json:"template" api:"required"`
 	// Request-only. The s.dm URL of the asset Meta's reviewers see —
 	// https://s.dm/s/{ID}, eight uppercase characters, uploaded to s.dm out of band.
 	// NormalizeRichHeader folds it into the synthesized media variable's Props.Sample
@@ -1069,9 +1075,6 @@ type TemplateHeader struct {
 	// Upload work, alongside the code that lets such a template be approved in the
 	// first place.
 	StaticResource bool `json:"static_resource"`
-	// The header template text with optional variable placeholders (e.g., "Welcome to
-	// {{0:variable}}")
-	Template string `json:"template"`
 	// Header kinds supported for Meta submission. Saving a draft can apply text rules
 	// to an unknown kind; submission rejects unsupported kinds. On creation, media
 	// headers require an s.dm sample in example_url or the media variable's sample. On
@@ -1089,10 +1092,10 @@ type TemplateHeader struct {
 	Variables []TemplateVariable `json:"variables" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
+		Template       respjson.Field
 		ExampleURL     respjson.Field
 		Location       respjson.Field
 		StaticResource respjson.Field
-		Template       respjson.Field
 		Type           respjson.Field
 		Variables      respjson.Field
 		ExtraFields    map[string]respjson.Field
@@ -1116,7 +1119,12 @@ func (r TemplateHeader) ToParam() TemplateHeaderParam {
 }
 
 // Header section of a message template
+//
+// The property Template is required.
 type TemplateHeaderParam struct {
+	// The header template text with optional variable placeholders (e.g., "Welcome to
+	// {{0:variable}}")
+	Template string `json:"template" api:"required"`
 	// Request-only. The s.dm URL of the asset Meta's reviewers see —
 	// https://s.dm/s/{ID}, eight uppercase characters, uploaded to s.dm out of band.
 	// NormalizeRichHeader folds it into the synthesized media variable's Props.Sample
@@ -1152,9 +1160,6 @@ type TemplateHeaderParam struct {
 	// Upload work, alongside the code that lets such a template be approved in the
 	// first place.
 	StaticResource param.Opt[bool] `json:"static_resource,omitzero"`
-	// The header template text with optional variable placeholders (e.g., "Welcome to
-	// {{0:variable}}")
-	Template param.Opt[string] `json:"template,omitzero"`
 	// List of variables used in the header template
 	Variables []TemplateVariableParam `json:"variables,omitzero"`
 	// The map pin a location header drops. Meta wants none of this at creation — the
@@ -1434,28 +1439,28 @@ func (r *TemplateVariableParam) UnmarshalJSON(data []byte) error {
 }
 
 type TemplateVariableProps struct {
-	Alt string `json:"alt" api:"nullable"`
 	// Media format. A header media slot can supply a sample without a static URL.
-	MediaType string `json:"mediaType"`
-	Regex     string `json:"regex" api:"nullable"`
+	MediaType string `json:"mediaType" api:"required"`
 	// Example value substituted into the template when previewing it and when
 	// submitting it to Meta for review. Free text by nature, so the converter accepts
 	// a JSON number or boolean here and normalizes it — see
 	// JsonScalarToStringConverter for why — and guarantees it is always serialized
 	// back out as a JSON string.
-	Sample       string `json:"sample"`
+	Sample       string `json:"sample" api:"required"`
+	URL          string `json:"url" api:"required"`
+	VariableType string `json:"variableType" api:"required"`
+	Alt          string `json:"alt" api:"nullable"`
+	Regex        string `json:"regex" api:"nullable"`
 	ShortURL     string `json:"shortUrl" api:"nullable"`
-	URL          string `json:"url"`
-	VariableType string `json:"variableType"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Alt          respjson.Field
 		MediaType    respjson.Field
-		Regex        respjson.Field
 		Sample       respjson.Field
-		ShortURL     respjson.Field
 		URL          respjson.Field
 		VariableType respjson.Field
+		Alt          respjson.Field
+		Regex        respjson.Field
+		ShortURL     respjson.Field
 		ExtraFields  map[string]respjson.Field
 		raw          string
 	} `json:"-"`
@@ -1476,20 +1481,21 @@ func (r TemplateVariableProps) ToParam() TemplateVariablePropsParam {
 	return param.Override[TemplateVariablePropsParam](json.RawMessage(r.RawJSON()))
 }
 
+// The properties MediaType, Sample, URL, VariableType are required.
 type TemplateVariablePropsParam struct {
-	Alt      param.Opt[string] `json:"alt,omitzero"`
-	Regex    param.Opt[string] `json:"regex,omitzero"`
-	ShortURL param.Opt[string] `json:"shortUrl,omitzero"`
 	// Media format. A header media slot can supply a sample without a static URL.
-	MediaType param.Opt[string] `json:"mediaType,omitzero"`
+	MediaType string `json:"mediaType" api:"required"`
 	// Example value substituted into the template when previewing it and when
 	// submitting it to Meta for review. Free text by nature, so the converter accepts
 	// a JSON number or boolean here and normalizes it — see
 	// JsonScalarToStringConverter for why — and guarantees it is always serialized
 	// back out as a JSON string.
-	Sample       param.Opt[string] `json:"sample,omitzero"`
-	URL          param.Opt[string] `json:"url,omitzero"`
-	VariableType param.Opt[string] `json:"variableType,omitzero"`
+	Sample       string            `json:"sample" api:"required"`
+	URL          string            `json:"url" api:"required"`
+	VariableType string            `json:"variableType" api:"required"`
+	Alt          param.Opt[string] `json:"alt,omitzero"`
+	Regex        param.Opt[string] `json:"regex,omitzero"`
+	ShortURL     param.Opt[string] `json:"shortUrl,omitzero"`
 	paramObj
 }
 

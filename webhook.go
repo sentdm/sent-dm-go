@@ -136,9 +136,9 @@ func (r *WebhookService) ListAutoPaging(ctx context.Context, params WebhookListP
 // Deletes a webhook you own. A sandbox request returns 204 without deleting
 // anything. Inherited webhooks return 409 CONFLICT_016. Use the owning
 // organization's credentials.
-func (r *WebhookService) Delete(ctx context.Context, id string, params WebhookDeleteParams, opts ...option.RequestOption) (err error) {
-	if !param.IsOmitted(params.XProfileID) {
-		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", params.XProfileID.Value)))
+func (r *WebhookService) Delete(ctx context.Context, id string, body WebhookDeleteParams, opts ...option.RequestOption) (err error) {
+	if !param.IsOmitted(body.XProfileID) {
+		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", body.XProfileID.Value)))
 	}
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
@@ -147,7 +147,7 @@ func (r *WebhookService) Delete(ctx context.Context, id string, params WebhookDe
 		return err
 	}
 	path := fmt.Sprintf("v3/webhooks/%s", id)
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, params, nil, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, nil, nil, opts...)
 	return err
 }
 
@@ -2416,16 +2416,8 @@ func (r WebhookListParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookDeleteParams struct {
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	MutationRequest MutationRequestParam
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
-}
-
-func (r WebhookDeleteParams) MarshalJSON() (data []byte, err error) {
-	return shimjson.Marshal(r.MutationRequest)
-}
-func (r *WebhookDeleteParams) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
 }
 
 type WebhookListEventTypesParams struct {

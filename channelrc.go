@@ -283,7 +283,7 @@ type RcsAgent struct {
 	// status still reads, and an agent not yet handed over reads PROVISIONING rather
 	// than pending a review nobody has started.
 	//
-	// Any of "PROVISIONING", "ACTION_NEEDED", "PENDING_REVIEW", "ACTIVE".
+	// Any of "PROVISIONING", "ACTION_NEEDED", "PENDING_REVIEW", "ACTIVE", "INACTIVE".
 	Status                RcsAgentStatus `json:"status" api:"nullable"`
 	StopMessage           string         `json:"stop_message" api:"nullable"`
 	TermsAndConditionsURL string         `json:"terms_and_conditions_url" api:"nullable"`
@@ -343,6 +343,7 @@ const (
 	RcsAgentStatusActionNeeded  RcsAgentStatus = "ACTION_NEEDED"
 	RcsAgentStatusPendingReview RcsAgentStatus = "PENDING_REVIEW"
 	RcsAgentStatusActive        RcsAgentStatus = "ACTIVE"
+	RcsAgentStatusInactive      RcsAgentStatus = "INACTIVE"
 )
 
 type ChannelRcNewParams struct {

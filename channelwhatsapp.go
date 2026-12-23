@@ -157,7 +157,7 @@ type WhatsappChannel struct {
 	// ACTION_NEEDED when no account is connected or the account has no phone number:
 	// both are yours to do.
 	//
-	// Any of "PROVISIONING", "ACTION_NEEDED", "ACTIVE".
+	// Any of "PROVISIONING", "ACTION_NEEDED", "PENDING_REVIEW", "ACTIVE", "INACTIVE".
 	Status WhatsappChannelStatus `json:"status" api:"nullable"`
 	WabaID string                `json:"waba_id" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -186,9 +186,11 @@ func (r *WhatsappChannel) UnmarshalJSON(data []byte) error {
 type WhatsappChannelStatus string
 
 const (
-	WhatsappChannelStatusProvisioning WhatsappChannelStatus = "PROVISIONING"
-	WhatsappChannelStatusActionNeeded WhatsappChannelStatus = "ACTION_NEEDED"
-	WhatsappChannelStatusActive       WhatsappChannelStatus = "ACTIVE"
+	WhatsappChannelStatusProvisioning  WhatsappChannelStatus = "PROVISIONING"
+	WhatsappChannelStatusActionNeeded  WhatsappChannelStatus = "ACTION_NEEDED"
+	WhatsappChannelStatusPendingReview WhatsappChannelStatus = "PENDING_REVIEW"
+	WhatsappChannelStatusActive        WhatsappChannelStatus = "ACTIVE"
+	WhatsappChannelStatusInactive      WhatsappChannelStatus = "INACTIVE"
 )
 
 type ChannelWhatsappNewParams struct {
