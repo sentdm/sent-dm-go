@@ -547,26 +547,26 @@ type VoiceCallListParams struct {
 	// Optional filter on the voice agent that answered the call, such as
 	// agent_9f2ab000-0000-4000-8000-000000000001
 	AgentID param.Opt[string] `query:"agent_id,omitzero" json:"-"`
-	// Only calls started at or after this time (ISO 8601)
-	From param.Opt[time.Time] `query:"from,omitzero" format:"date-time" json:"-"`
-	// Optional filter on the number that owns the call, one of your voice-enabled
-	// numbers in E.164 format
-	Number param.Opt[string] `query:"number,omitzero" json:"-"`
-	// Only calls started at or before this time (ISO 8601)
-	To param.Opt[time.Time] `query:"to,omitzero" format:"date-time" json:"-"`
 	// Optional direction filter: outbound for calls placed from your app, inbound for
 	// calls to one of your numbers
 	Direction param.Opt[string] `query:"direction,omitzero" json:"-"`
+	// Only calls started at or after this time (ISO 8601)
+	From param.Opt[time.Time] `query:"from,omitzero" format:"date-time" json:"-"`
 	// Optional mode filter: inapp for calls routed by your number's callback URL,
 	// agent for calls one of your voice agents answered
 	Mode param.Opt[string] `query:"mode,omitzero" json:"-"`
+	// Optional filter on the number that owns the call, one of your voice-enabled
+	// numbers in E.164 format
+	Number param.Opt[string] `query:"number,omitzero" json:"-"`
+	// Optional status filter: initiated, ringing, answered, completed, failed,
+	// no_answer or rejected
+	Status param.Opt[string] `query:"status,omitzero" json:"-"`
+	// Only calls started at or before this time (ISO 8601)
+	To param.Opt[time.Time] `query:"to,omitzero" format:"date-time" json:"-"`
 	// Page number (1-indexed)
 	Page param.Opt[int64] `query:"page,omitzero" json:"-"`
 	// Number of items per page
-	PageSize param.Opt[int64] `query:"page_size,omitzero" json:"-"`
-	// Optional status filter: initiated, ringing, answered, completed, failed,
-	// no_answer or rejected
-	Status     param.Opt[string] `query:"status,omitzero" json:"-"`
+	PageSize   param.Opt[int64]  `query:"page_size,omitzero" json:"-"`
 	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
 }
