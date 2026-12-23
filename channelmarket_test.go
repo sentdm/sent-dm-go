@@ -28,7 +28,7 @@ func TestChannelMarketGetWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Channels.Markets.Get(
 		context.TODO(),
-		"ten_dlc",
+		"TEN_DLC",
 		sentdm.ChannelMarketGetParams{
 			Channel:    "sms",
 			Country:    "US",
@@ -59,7 +59,7 @@ func TestChannelMarketUpdateWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Channels.Markets.Update(
 		context.TODO(),
-		"ten_dlc",
+		"TEN_DLC",
 		sentdm.ChannelMarketUpdateParams{
 			Channel: "sms",
 			Country: "US",

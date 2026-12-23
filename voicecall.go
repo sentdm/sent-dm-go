@@ -332,9 +332,9 @@ type Call struct {
 	EndedAt time.Time `json:"ended_at" api:"nullable" format:"date-time"`
 	// Why the call did not complete: callback_timeout, invalid_answer,
 	// insufficient_balance, payment_method_missing, destination_blocked,
-	// callback_not_configured, rejected, no_answer, or for an agent call agent_busy or
-	// agent_unreachable. Null while the call is live, when it completed, and when it
-	// failed without a recorded reason
+	// callback_not_configured, concurrent_call_limit, rejected, no_answer, or for an
+	// agent call agent_busy or agent_unreachable. Null while the call is live, when it
+	// completed, and when it failed without a recorded reason.
 	FailureReason string `json:"failure_reason" api:"nullable"`
 	// One end of a call
 	From CallParty `json:"from"`
@@ -547,19 +547,17 @@ type VoiceCallListParams struct {
 	// Optional filter on the voice agent that answered the call, such as
 	// agent_9f2ab000-0000-4000-8000-000000000001
 	AgentID param.Opt[string] `query:"agent_id,omitzero" json:"-"`
-	// Optional direction filter: outbound for calls placed from your app, inbound for
-	// calls to one of your numbers
+	// Filter by direction: outbound, inbound. Trimmed and matched ignoring case.
 	Direction param.Opt[string] `query:"direction,omitzero" json:"-"`
 	// Only calls started at or after this time (ISO 8601)
 	From param.Opt[time.Time] `query:"from,omitzero" format:"date-time" json:"-"`
-	// Optional mode filter: inapp for calls routed by your number's callback URL,
-	// agent for calls one of your voice agents answered
+	// Filter by mode: inapp, agent. Trimmed and matched ignoring case.
 	Mode param.Opt[string] `query:"mode,omitzero" json:"-"`
 	// Optional filter on the number that owns the call, one of your voice-enabled
 	// numbers in E.164 format
 	Number param.Opt[string] `query:"number,omitzero" json:"-"`
-	// Optional status filter: initiated, ringing, answered, completed, failed,
-	// no_answer or rejected
+	// Filter by status: INITIATED, RINGING, ANSWERED, COMPLETED, FAILED, NO_ANSWER,
+	// REJECTED. Trimmed and matched ignoring case.
 	Status param.Opt[string] `query:"status,omitzero" json:"-"`
 	// Only calls started at or before this time (ISO 8601)
 	To param.Opt[time.Time] `query:"to,omitzero" format:"date-time" json:"-"`
@@ -599,10 +597,10 @@ type VoiceCallListRecordingsParams struct {
 }
 
 type VoiceCallRecordParams struct {
-	// start to begin recording, stop to end it
+	// start or stop, trimmed and matched ignoring case.
 	Action param.Opt[string] `json:"action,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
