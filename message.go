@@ -411,7 +411,7 @@ type Message struct {
 	ReasonCode string `json:"reason_code" api:"nullable"`
 	RegionCode string `json:"region_code"`
 	// UTC release time when the message was scheduled. Omitted for immediate sends.
-	ScheduledAt      time.Time `json:"scheduled_at" format:"date-time"`
+	ScheduledAt      time.Time `json:"scheduled_at" api:"nullable" format:"date-time"`
 	Status           string    `json:"status"`
 	TemplateCategory string    `json:"template_category" api:"nullable"`
 	TemplateID       string    `json:"template_id" api:"nullable" format:"uuid"`
