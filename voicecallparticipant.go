@@ -115,14 +115,14 @@ func (r *VoiceCallParticipantService) List(ctx context.Context, id string, query
 }
 
 // Dials one of your app users or a phone number into a call that is in a
-// conference room, and answers with the participant's own call record. The
-// participant is a call of their own: it has its own id, can be looked up and hung
-// up, and is billed and reported through call.completed and call.failed like any
-// other call. Every participant needs a payment method on file and a positive
-// balance. A phone participant is called from caller_id, which must be one of your
-// numbers, or from the call's owning number when omitted, and needs a destination
-// you may call. Only a call your answer connected to a conference can take
-// participants: a call connected to a user or a number answers 409.
+// conference room, and answers with the participant's own call record. Use
+// `DELETE /v3/voice/calls/{id}/participants/{participantId}` to remove an app
+// user. Hangup returns 409 for a participant without a phone leg. Every
+// participant needs a payment method on file and a positive balance. A phone
+// participant is called from caller_id, which must be one of your numbers, or from
+// the call's owning number when omitted, and needs a destination you may call.
+// Only a call your answer connected to a conference can take participants: a call
+// connected to a user or a number answers 409.
 func (r *VoiceCallParticipantService) Add(ctx context.Context, id string, params VoiceCallParticipantAddParams, opts ...option.RequestOption) (res *APIResponseOfCall, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -247,7 +247,8 @@ func (r *CallParticipant) UnmarshalJSON(data []byte) error {
 type CallParticipantTargetParam struct {
 	// user for one of your app users, number for a phone number
 	Kind param.Opt[string] `json:"kind,omitzero"`
-	// The app user's identity, or the phone number in E.164 format
+	// For user, an identity matching ^[A-Za-z0-9_-]{1,200}$. For number, an E.164
+	// phone number.
 	Value param.Opt[string] `json:"value,omitzero"`
 	paramObj
 }
@@ -264,8 +265,8 @@ type VoiceCallParticipantUpdateParams struct {
 	ID string `path:"id" api:"required" json:"-"`
 	// true to mute the participant, false to unmute them
 	Muted param.Opt[bool] `json:"muted,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -289,8 +290,8 @@ type VoiceCallParticipantAddParams struct {
 	// The number shown to a phone participant as the caller, in E.164 format. Must be
 	// one of your numbers. The call's owning number when omitted
 	CallerID param.Opt[string] `json:"caller_id,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -308,9 +309,10 @@ func (r *VoiceCallParticipantAddParams) UnmarshalJSON(data []byte) error {
 }
 
 type VoiceCallParticipantRemoveParams struct {
-	ID              string `path:"id" api:"required" json:"-"`
+	ID         string            `path:"id" api:"required" json:"-"`
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
 }
 
@@ -322,8 +324,9 @@ func (r *VoiceCallParticipantRemoveParams) UnmarshalJSON(data []byte) error {
 }
 
 type VoiceCallParticipantRemoveAllParams struct {
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
 }
 

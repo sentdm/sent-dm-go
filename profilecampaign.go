@@ -46,8 +46,7 @@ func NewProfileCampaignService(opts ...option.RequestOption) (r ProfileCampaignS
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -73,8 +72,7 @@ func (r *ProfileCampaignService) New(ctx context.Context, profileID string, para
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -105,8 +103,7 @@ func (r *ProfileCampaignService) Update(ctx context.Context, campaignID string, 
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -131,13 +128,15 @@ func (r *ProfileCampaignService) List(ctx context.Context, profileID string, que
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
-// Deletes a campaign by ID from the brand of the specified profile. The profile
-// must belong to the authenticated organization.
+// Deletes a campaign from the profile's own brand. A profile with only an
+// inherited brand can list campaigns but gets 404 here. Numbers are detached
+// before deregistration. If some remain bound, the campaign stays and the request
+// can return 400 with other numbers already detached. Check assignments before
+// retrying.
 //
 // Deprecated: deprecated
 func (r *ProfileCampaignService) Delete(ctx context.Context, campaignID string, params ProfileCampaignDeleteParams, opts ...option.RequestOption) (err error) {
@@ -320,26 +319,29 @@ type CampaignDataParam struct {
 	Type string `json:"type" api:"required"`
 	// List of use cases with sample messages
 	UseCases []CampaignUseCaseDataParam `json:"useCases,omitzero" api:"required"`
-	// Comma-separated keywords that trigger help message (e.g., "HELP, INFO, SUPPORT")
+	// Required and nonblank for TCR applications. Comma-separated keywords that
+	// trigger help message (e.g., "HELP, INFO, SUPPORT")
 	HelpKeywords param.Opt[string] `json:"helpKeywords,omitzero"`
-	// Message sent when user requests help
+	// Required and nonblank for TCR applications. Message sent when user requests help
 	HelpMessage param.Opt[string] `json:"helpMessage,omitzero"`
-	// Description of how messages flow in the campaign
+	// Required and nonblank for TCR applications. Description of how messages flow in
+	// the campaign
 	MessageFlow param.Opt[string] `json:"messageFlow,omitzero"`
-	// Comma-separated keywords that trigger opt-in (e.g., "YES, START, SUBSCRIBE")
+	// Required and nonblank for TCR applications. Comma-separated keywords that
+	// trigger opt-in (e.g., "YES, START, SUBSCRIBE")
 	OptinKeywords param.Opt[string] `json:"optinKeywords,omitzero"`
-	// Message sent when user opts in
+	// Required and nonblank for TCR applications. Message sent when user opts in
 	OptinMessage param.Opt[string] `json:"optinMessage,omitzero"`
-	// Comma-separated keywords that trigger opt-out (e.g., "STOP, UNSUBSCRIBE, END")
+	// Required and nonblank for TCR applications. Comma-separated keywords that
+	// trigger opt-out (e.g., "STOP, UNSUBSCRIBE, END")
 	OptoutKeywords param.Opt[string] `json:"optoutKeywords,omitzero"`
-	// Message sent when user opts out
+	// Required and nonblank for TCR applications. Message sent when user opts out
 	OptoutMessage param.Opt[string] `json:"optoutMessage,omitzero"`
-	// URL to privacy policy
+	// Required and nonblank for TCR applications. URL to privacy policy
 	PrivacyPolicyLink param.Opt[string] `json:"privacyPolicyLink,omitzero" format:"uri"`
-	// URL to terms and conditions
+	// Required and nonblank for TCR applications. URL to terms and conditions
 	TermsAndConditionsLink param.Opt[string] `json:"termsAndConditionsLink,omitzero" format:"uri"`
-	// Expected messaging volume for this campaign. Numeric string (e.g. "1999",
-	// "5000"). Values below 2000 bill at the low-volume tier.
+	// Optional. If nonblank, supply a whole number from 1 through 2,147,483,647.
 	Volume param.Opt[string] `json:"volume,omitzero"`
 	paramObj
 }
@@ -436,8 +438,8 @@ const (
 type ProfileCampaignNewParams struct {
 	// Campaign data for create or update operation
 	Campaign CampaignDataParam `json:"campaign,omitzero" api:"required"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -456,8 +458,8 @@ type ProfileCampaignUpdateParams struct {
 	ProfileID string `path:"profileId" api:"required" format:"uuid" json:"-"`
 	// Campaign data for create or update operation
 	Campaign CampaignDataParam `json:"campaign,omitzero" api:"required"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -478,9 +480,10 @@ type ProfileCampaignListParams struct {
 }
 
 type ProfileCampaignDeleteParams struct {
-	ProfileID       string `path:"profileId" api:"required" format:"uuid" json:"-"`
+	ProfileID  string            `path:"profileId" api:"required" format:"uuid" json:"-"`
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
 }
 

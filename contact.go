@@ -100,8 +100,9 @@ func (r *ContactService) Update(ctx context.Context, id string, params ContactUp
 	return res, err
 }
 
-// Retrieves a paginated list of contacts for the authenticated customer. Supports
-// filtering by search term, channel, or phone number.
+// Lists contacts by search term and channel. A nonblank `phone` selects a single
+// contact instead, bypassing those filters and paging. An unmatched phone
+// returns 404.
 func (r *ContactService) List(ctx context.Context, params ContactListParams, opts ...option.RequestOption) (res *pagination.ContactsPage[ContactResponse], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
@@ -122,8 +123,9 @@ func (r *ContactService) List(ctx context.Context, params ContactListParams, opt
 	return res, nil
 }
 
-// Retrieves a paginated list of contacts for the authenticated customer. Supports
-// filtering by search term, channel, or phone number.
+// Lists contacts by search term and channel. A nonblank `phone` selects a single
+// contact instead, bypassing those filters and paging. An unmatched phone
+// returns 404.
 func (r *ContactService) ListAutoPaging(ctx context.Context, params ContactListParams, opts ...option.RequestOption) *pagination.ContactsPageAutoPager[ContactResponse] {
 	return pagination.NewContactsPageAutoPager(r.List(ctx, params, opts...))
 }
@@ -132,10 +134,9 @@ func (r *ContactService) ListAutoPaging(ctx context.Context, params ContactListP
 // and expect this to be removed in a future release. It still behaves exactly as
 // before, so nothing needs to change today.
 //
-// Opting a contact out stops every send to them, which is what deleting one was
-// mostly used for — and it keeps the record of who they were and that they asked.
-// A delete discards the consent history along with the contact, which is the part
-// you need if anyone ever asks why you stopped, or why you started again.
+// Opting out stops sends while keeping the contact visible. Deletion removes the
+// association. Sent retains opt-out history and restores the opt-out when the
+// contact is added again.
 //
 // Dissociates a contact from the authenticated customer.
 //
@@ -155,10 +156,10 @@ func (r *ContactService) Delete(ctx context.Context, id string, params ContactDe
 	return err
 }
 
-// Returns aggregate message counts, time bounds, channels used, and per-channel
-// success/fail scores (each as a percentage 0-100 of messages on that channel) for
-// one of your contacts. Successful terminal states: SENT/DELIVERED/READ for
-// outbound, RECEIVED for inbound. Fail: FAILED.
+// Returns counts, time bounds and channels. Per-channel percentages exclude
+// FILTERED, BLOCKED, SCHEDULED and CANCELLED from the denominator; counts and
+// channels include them. Success: SENT, DELIVERED or READ outbound, RECEIVED
+// inbound. Failure: FAILED.
 func (r *ContactService) GetMessageSummary(ctx context.Context, contactID string, query ContactGetMessageSummaryParams, opts ...option.RequestOption) (res *APIResponseOfContactMessageSummary, err error) {
 	if !param.IsOmitted(query.XProfileID) {
 		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", query.XProfileID.Value)))
@@ -256,10 +257,11 @@ func (r *APIResponseOfContactsList) UnmarshalJSON(data []byte) error {
 
 type ChannelScore struct {
 	Channel string `json:"channel"`
-	// Percentage (0-100) of messages on this channel that ended in FAILED.
+	// Percentage ending in FAILED. Excludes FILTERED, BLOCKED, SCHEDULED and CANCELLED
+	// from the denominator.
 	FailScore int64 `json:"fail_score"`
-	// Percentage (0-100) of messages on this channel that reached a successful
-	// terminal state: SENT/DELIVERED/READ for outbound, RECEIVED for inbound.
+	// Percentage reaching SENT/DELIVERED/READ outbound or RECEIVED inbound. Excludes
+	// FILTERED, BLOCKED, SCHEDULED and CANCELLED from the denominator.
 	SuccessScore int64 `json:"success_score"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -335,7 +337,9 @@ type ContactResponse struct {
 	// Whether the contact has opted out of messaging. Single source of truth — opt-out
 	// is per-contact, not per-channel.
 	OptOut bool `json:"opt_out"`
-	// Phone number in original format
+	// Stored numbers contain digits without the leading plus. Use format_e164 for the
+	// plus-prefixed number. Sandbox creation echoes the supplied number and sandbox
+	// updates use a sample number.
 	PhoneNumber string `json:"phone_number"`
 	// ISO 3166-1 alpha-2 country code (e.g., US, CA, GB)
 	RegionCode string `json:"region_code"`
@@ -393,8 +397,8 @@ func (r *ContactsList) UnmarshalJSON(data []byte) error {
 type ContactNewParams struct {
 	// Phone number of the contact to create
 	PhoneNumber string `json:"phone_number" api:"required"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -415,13 +419,14 @@ type ContactGetParams struct {
 }
 
 type ContactUpdateParams struct {
-	// Default messaging channel: "sms" or "whatsapp"
+	// Default messaging channel, such as sms, whatsapp or rcs. The channel must be
+	// available for this contact.
 	DefaultChannel param.Opt[string] `json:"default_channel,omitzero"`
 	// Whether the contact has opted out of messaging. Single source of truth — opt-out
 	// is per-contact, not per-channel.
 	OptOut param.Opt[bool] `json:"opt_out,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -460,8 +465,9 @@ func (r ContactListParams) URLQuery() (v url.Values, err error) {
 }
 
 type ContactDeleteParams struct {
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
 }
 

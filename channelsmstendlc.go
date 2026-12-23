@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/sentdm/sent-dm-go/internal/apijson"
+	shimjson "github.com/sentdm/sent-dm-go/internal/encoding/json"
 	"github.com/sentdm/sent-dm-go/internal/requestconfig"
 	"github.com/sentdm/sent-dm-go/option"
 	"github.com/sentdm/sent-dm-go/packages/param"
@@ -88,8 +89,9 @@ func NewChannelSMSTenDlcService(opts ...option.RequestOption) (r ChannelSMSTenDl
 // give it some. **The campaign you already have, and its numbers, are not
 // touched** — including a campaign you run on from your organization.
 //
-// **Each call files a new campaign**, which is charged when it is submitted. Send
-// an `Idempotency-Key` so a retried request does not file a second one.
+// **Each accepted creation adds a new campaign**, charged on submission. Reuse an
+// `Idempotency-Key` to replay a stored success. If the outcome is unclear, check
+// the market before retrying.
 //
 // To change a campaign, use
 // `PATCH /v3/channels/sms/US/TEN_DLC/campaigns/{campaignId}`;
@@ -247,67 +249,29 @@ func (r *ChannelSMSTenDlcListCampaignsResponse) UnmarshalJSON(data []byte) error
 }
 
 type ChannelSMSTenDlcAddCampaignParams struct {
-	// What this programme sends. TCR description: what recipients will get and why, in
-	// a sentence. The only one of these TCR takes verbatim as a description of the
-	// programme, which is why it is asked for rather than derived from the customer's
-	// name. Required when `compliance.campaign.inherit != true`.
-	Description string `json:"description" api:"required"`
-	// Help keywords. TCR helpKeywords, comma separated, e.g. HELP,INFO. Required when
-	// `compliance.campaign.inherit != true`.
-	HelpKeywords string `json:"help_keywords" api:"required" format:"csv_keywords"`
-	// Help reply. TCR helpMessage. Its presence is what sets subscriberHelp. Required
-	// when `compliance.campaign.inherit != true`.
-	HelpMessage string `json:"help_message" api:"required"`
-	// Consent narrative. TCR messageFlow: how recipients opt in, in prose. Under 40
-	// characters is refused, and carriers reject vague descriptions — say where opt-in
-	// happens, that the box is unchecked by default, and that consent is not a
-	// condition of purchase. Required when `compliance.campaign.inherit != true`.
-	MessageFlow string `json:"message_flow" api:"required"`
-	// Opt-in keywords. TCR optinKeywords, comma separated, e.g. START,YES. Required
-	// when `compliance.campaign.inherit != true`.
-	OptInKeywords string `json:"opt_in_keywords" api:"required" format:"csv_keywords"`
-	// Opt-in confirmation. TCR optinMessage. Should state message frequency and that
-	// rates may apply. Its presence is what sets subscriberOptin. Required when
-	// `compliance.campaign.inherit != true`.
-	OptInMessage string `json:"opt_in_message" api:"required"`
-	// Opt-out keywords. TCR optoutKeywords, comma separated. STOP, END, CANCEL,
-	// UNSUBSCRIBE and QUIT are honoured regardless of what is declared. Required when
-	// `compliance.campaign.inherit != true`.
-	OptOutKeywords string `json:"opt_out_keywords" api:"required" format:"csv_keywords"`
-	// Opt-out confirmation. TCR optoutMessage. Its presence is what sets
-	// subscriberOptout. Required when `compliance.campaign.inherit != true`.
-	OptOutMessage string `json:"opt_out_message" api:"required"`
-	// Privacy policy URL. TCR privacyPolicyLink. Required when
-	// `compliance.campaign.inherit != true`.
-	PrivacyPolicyLink string `json:"privacy_policy_link" api:"required" format:"url"`
-	// Terms and conditions URL. TCR termsAndConditionsLink. Required when
-	// `compliance.campaign.inherit != true`.
-	TermsAndConditionsLink string `json:"terms_and_conditions_link" api:"required" format:"url"`
-	// Use cases. What the campaign sends, and an example of each. One to five entries;
-	// how they register is decided by volume, never declared. Required when
-	// `compliance.campaign.inherit != true`.
-	UseCases []TenDlcCampaignUseCaseParam `json:"use_cases,omitzero" api:"required"`
-	// Expected monthly volume. Required whenever the campaign's fields are written. A
-	// whole number of messages, e.g. 1000 or 10000. Decides how the campaign registers
-	// and which fee tier applies: below the low-volume threshold it registers as
-	// LOW_VOLUME with sub-use-cases, above it as a single use case or MIXED. Omitting
-	// it registers the campaign at the higher-fee standard tier. Required when
-	// `compliance.campaign.inherit != true`, whenever its block is written.
-	Volume         string `json:"volume" api:"required"`
-	IdempotencyKey string `header:"Idempotency-Key" api:"required" json:"-"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
-	Sandbox    param.Opt[bool]   `json:"sandbox,omitzero"`
-	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// The campaign's fields, at the top level. Reuse an `Idempotency-Key` on identical
+	// retries to replay a stored success.
+	Body           ChannelSMSTenDlcAddCampaignParamsBody
+	IdempotencyKey string            `header:"Idempotency-Key" api:"required" json:"-"`
+	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
 }
 
 func (r ChannelSMSTenDlcAddCampaignParams) MarshalJSON() (data []byte, err error) {
-	type shadow ChannelSMSTenDlcAddCampaignParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.Body)
 }
 func (r *ChannelSMSTenDlcAddCampaignParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
+}
+
+// The campaign's fields, at the top level. Reuse an `Idempotency-Key` on identical
+// retries to replay a stored success.
+type ChannelSMSTenDlcAddCampaignParamsBody struct {
+}
+
+func (r ChannelSMSTenDlcAddCampaignParamsBody) MarshalJSON() (data []byte, err error) {
+	type shadow ChannelSMSTenDlcAddCampaignParamsBody
+	return param.MarshalObject(r, (*shadow)(&r))
 }
 
 type ChannelSMSTenDlcListCampaignsParams struct {
@@ -316,65 +280,27 @@ type ChannelSMSTenDlcListCampaignsParams struct {
 }
 
 type ChannelSMSTenDlcUpdateCampaignParams struct {
-	// What this programme sends. TCR description: what recipients will get and why, in
-	// a sentence. The only one of these TCR takes verbatim as a description of the
-	// programme, which is why it is asked for rather than derived from the customer's
-	// name. Required when `compliance.campaign.inherit != true`.
-	Description param.Opt[string] `json:"description,omitzero"`
-	// Help keywords. TCR helpKeywords, comma separated, e.g. HELP,INFO. Required when
-	// `compliance.campaign.inherit != true`.
-	HelpKeywords param.Opt[string] `json:"help_keywords,omitzero" format:"csv_keywords"`
-	// Help reply. TCR helpMessage. Its presence is what sets subscriberHelp. Required
-	// when `compliance.campaign.inherit != true`.
-	HelpMessage param.Opt[string] `json:"help_message,omitzero"`
-	// Consent narrative. TCR messageFlow: how recipients opt in, in prose. Under 40
-	// characters is refused, and carriers reject vague descriptions — say where opt-in
-	// happens, that the box is unchecked by default, and that consent is not a
-	// condition of purchase. Required when `compliance.campaign.inherit != true`.
-	MessageFlow param.Opt[string] `json:"message_flow,omitzero"`
-	// Opt-in keywords. TCR optinKeywords, comma separated, e.g. START,YES. Required
-	// when `compliance.campaign.inherit != true`.
-	OptInKeywords param.Opt[string] `json:"opt_in_keywords,omitzero" format:"csv_keywords"`
-	// Opt-in confirmation. TCR optinMessage. Should state message frequency and that
-	// rates may apply. Its presence is what sets subscriberOptin. Required when
-	// `compliance.campaign.inherit != true`.
-	OptInMessage param.Opt[string] `json:"opt_in_message,omitzero"`
-	// Opt-out keywords. TCR optoutKeywords, comma separated. STOP, END, CANCEL,
-	// UNSUBSCRIBE and QUIT are honoured regardless of what is declared. Required when
-	// `compliance.campaign.inherit != true`.
-	OptOutKeywords param.Opt[string] `json:"opt_out_keywords,omitzero" format:"csv_keywords"`
-	// Opt-out confirmation. TCR optoutMessage. Its presence is what sets
-	// subscriberOptout. Required when `compliance.campaign.inherit != true`.
-	OptOutMessage param.Opt[string] `json:"opt_out_message,omitzero"`
-	// Privacy policy URL. TCR privacyPolicyLink. Required when
-	// `compliance.campaign.inherit != true`.
-	PrivacyPolicyLink param.Opt[string] `json:"privacy_policy_link,omitzero" format:"url"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
-	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
-	// Terms and conditions URL. TCR termsAndConditionsLink. Required when
-	// `compliance.campaign.inherit != true`.
-	TermsAndConditionsLink param.Opt[string] `json:"terms_and_conditions_link,omitzero" format:"url"`
-	// Expected monthly volume. Required whenever the campaign's fields are written. A
-	// whole number of messages, e.g. 1000 or 10000. Decides how the campaign registers
-	// and which fee tier applies: below the low-volume threshold it registers as
-	// LOW_VOLUME with sub-use-cases, above it as a single use case or MIXED. Omitting
-	// it registers the campaign at the higher-fee standard tier. Required when
-	// `compliance.campaign.inherit != true`, whenever its block is written.
-	Volume         param.Opt[string] `json:"volume,omitzero"`
+	// The fields to change, at the top level. Partial: a field left out keeps its
+	// value.
+	Body           ChannelSMSTenDlcUpdateCampaignParamsBody
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	// Use cases. What the campaign sends, and an example of each. One to five entries;
-	// how they register is decided by volume, never declared. Required when
-	// `compliance.campaign.inherit != true`.
-	UseCases []TenDlcCampaignUseCaseParam `json:"use_cases,omitzero"`
 	paramObj
 }
 
 func (r ChannelSMSTenDlcUpdateCampaignParams) MarshalJSON() (data []byte, err error) {
-	type shadow ChannelSMSTenDlcUpdateCampaignParams
-	return param.MarshalObject(r, (*shadow)(&r))
+	return shimjson.Marshal(r.Body)
 }
 func (r *ChannelSMSTenDlcUpdateCampaignParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
+}
+
+// The fields to change, at the top level. Partial: a field left out keeps its
+// value.
+type ChannelSMSTenDlcUpdateCampaignParamsBody struct {
+}
+
+func (r ChannelSMSTenDlcUpdateCampaignParamsBody) MarshalJSON() (data []byte, err error) {
+	type shadow ChannelSMSTenDlcUpdateCampaignParamsBody
+	return param.MarshalObject(r, (*shadow)(&r))
 }
