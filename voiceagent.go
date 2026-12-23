@@ -222,10 +222,9 @@ func (r *VoiceAgentService) RotateSecret(ctx context.Context, id string, params 
 
 // Standard API response envelope for all v3 endpoints
 type APIResponseOfVoiceAgent struct {
-	// A voice agent as stored: what was written with every default filled in, plus the
-	// signing secret the one time it is shown (on create, and on rotate). The one
-	// shape every read of an agent answers with, on /v3/voice/agents and on the admin
-	// API the dashboard uses, so the two cannot drift.
+	// A voice agent with defaults filled in and its signing secret on create only.
+	// Shared by /v3/voice/agents and on the admin API the dashboard uses, so the two
+	// cannot drift.
 	Data VoiceAgent `json:"data" api:"nullable"`
 	// Error information
 	Error ErrorDetail `json:"error" api:"nullable"`
@@ -305,10 +304,9 @@ func (r *APIResponseOfVoiceAgentsList) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// A voice agent as stored: what was written with every default filled in, plus the
-// signing secret the one time it is shown (on create, and on rotate). The one
-// shape every read of an agent answers with, on /v3/voice/agents and on the admin
-// API the dashboard uses, so the two cannot drift.
+// A voice agent with defaults filled in and its signing secret on create only.
+// Shared by /v3/voice/agents and on the admin API the dashboard uses, so the two
+// cannot drift.
 type VoiceAgent struct {
 	// The agent's id, agent\_ and a UUID. It is also what the agent connects to the
 	// gateway as.
@@ -323,8 +321,8 @@ type VoiceAgent struct {
 	// text or audio.
 	SessionType string `json:"session_type"`
 	// The whsec\_ secret the gateway signs its handshake to websocket_url with.
-	// Present on create and after a rotate-secret; absent on every other read. Store
-	// it now.
+	// Present on create, null on reads and updates. Rotation returns the new secret in
+	// a separate response. Store it immediately.
 	SigningSecret string `json:"signing_secret" api:"nullable"`
 	// Text sessions: the speech setting, voice and language in use.
 	Speech          VoiceAgentSpeech      `json:"speech" api:"nullable"`
@@ -416,7 +414,9 @@ func (r *VoiceAgentLimits) UnmarshalJSON(data []byte) error {
 type VoiceAgentLimitsSpecParam struct {
 	// The longest a call may last, 60 to 14,400 seconds. Default 3,600.
 	MaxCallSeconds param.Opt[int64] `json:"max_call_seconds,omitzero"`
-	// How many calls the agent may have going at once, from 1. Default 10.
+	// Maximum: the lower of the account and server caps, at least one. Defaults to 10
+	// or that maximum if smaller. PATCH can retain an existing value above a reduced
+	// cap.
 	MaxConcurrentCalls param.Opt[int64] `json:"max_concurrent_calls,omitzero"`
 	// ISO 3166-1 alpha-2 codes of the countries the agent may call or transfer to.
 	// Omit it to allow every country. Stored now, applied when the agent places calls.
@@ -592,17 +592,19 @@ type VoiceAgentNewParams struct {
 	// sound itself.
 	SessionType param.Opt[string] `json:"session_type,omitzero"`
 	// Where the gateway connects to the agent for each call: an absolute wss:// URL on
-	// a public host, at most 2,048 characters. The handshake is signed with the
+	// a public host, at most 2,048 characters. The host is looked up when the agent is
+	// saved and must resolve to a public address. The handshake is signed with the
 	// agent's signing_secret. Leave it out and the agent dials in instead, connecting
 	// to the gateway with your API key.
 	WebsocketURL param.Opt[string] `json:"websocket_url,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	// What the agent may do to the call: any of transfer, hangup, send_dtmf and hold.
-	// Default ["hangup"]. transfer needs at least one transfer_targets entry.
+	// Defaults to hangup and send_dtmf, plus transfer when transfer_targets has
+	// entries.
 	Tools []string `json:"tools,omitzero"`
 	// Where the agent may transfer a call to, up to 20 parties: a phone number (kind:
 	// number, E.164), one of your app users (kind: user, the identity) or another of
@@ -641,8 +643,8 @@ type VoiceAgentUpdateParams struct {
 	WebsocketURL param.Opt[string] `json:"websocket_url,omitzero"`
 	// A new name, 1 to 100 characters.
 	Name param.Opt[string] `json:"name,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
 	// text or audio. Changing it drops the settings the other type cannot have
 	// (speech, audio, greeting) unless the body sends them.
@@ -692,8 +694,8 @@ func (r VoiceAgentListParams) URLQuery() (v url.Values, err error) {
 }
 
 type VoiceAgentDeleteParams struct {
-	MutationRequest MutationRequestParam
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	MutationRequest MutationRequestParam
 	paramObj
 }
 
