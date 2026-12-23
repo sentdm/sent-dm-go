@@ -133,8 +133,11 @@ func (r *WebhookService) ListAutoPaging(ctx context.Context, params WebhookListP
 	return pagination.NewWebhooksPageAutoPager(r.List(ctx, params, opts...))
 }
 
-// Deletes a webhook you own. A sandbox request returns 204 without deleting
-// anything. Inherited webhooks return 409 CONFLICT_016. Use the owning
+// Deletes a webhook you own. Omit the body for a live deletion. Set
+// `sandbox: true` in an application/json body or use `?sandbox=true` to simulate.
+// True in either place prevents deletion and returns 204 with `X-Sandbox: true`.
+// Malformed JSON, unsupported body types and invalid or repeated sandbox query
+// values are refused. Inherited webhooks return 409 CONFLICT_016. Use the owning
 // organization's credentials.
 func (r *WebhookService) Delete(ctx context.Context, id string, params WebhookDeleteParams, opts ...option.RequestOption) (err error) {
 	if !param.IsOmitted(params.XProfileID) {
@@ -1571,6 +1574,7 @@ func (r *MessageEventPayload) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Base request for mutations that support sandbox mode, including DELETE.
 type MutationRequestParam struct {
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
@@ -2327,7 +2331,8 @@ type WebhookNewParams struct {
 	// Deprecated and ignored: every webhook is version 2.
 	WebhookVersion param.Opt[int64]  `json:"webhook_version,omitzero"`
 	DisplayName    param.Opt[string] `json:"display_name,omitzero"`
-	EndpointURL    param.Opt[string] `json:"endpoint_url,omitzero" format:"uri"`
+	// Supply an absolute HTTP or HTTPS URL.
+	EndpointURL param.Opt[string] `json:"endpoint_url,omitzero"`
 	// Also delivers every sender profile's events to this webhook, at the same URL and
 	// with the same signing secret, and lets each profile see the webhook and read the
 	// events about itself. Off by default: the organization's own events only. Only an
@@ -2370,8 +2375,9 @@ type WebhookUpdateParams struct {
 	// Only a version 2 webhook can be inheritable, and never an agent's.
 	IsInheritable param.Opt[bool]   `json:"is_inheritable,omitzero"`
 	DisplayName   param.Opt[string] `json:"display_name,omitzero"`
-	EndpointURL   param.Opt[string] `json:"endpoint_url,omitzero" format:"uri"`
-	RetryCount    param.Opt[int64]  `json:"retry_count,omitzero"`
+	// Supply an absolute HTTP or HTTPS URL.
+	EndpointURL param.Opt[string] `json:"endpoint_url,omitzero"`
+	RetryCount  param.Opt[int64]  `json:"retry_count,omitzero"`
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
@@ -2415,7 +2421,8 @@ func (r WebhookListParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookDeleteParams struct {
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	paramObj
 }
@@ -2450,6 +2457,7 @@ func (r WebhookListEventsParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookRotateSecretParams struct {
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

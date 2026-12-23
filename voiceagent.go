@@ -583,19 +583,20 @@ func (r *VoiceAgentsList) UnmarshalJSON(data []byte) error {
 type VoiceAgentNewParams struct {
 	// Text sessions only: what the caller hears as soon as the call is answered,
 	// before the agent's first turn. 1 to 4,096 characters. Omit it and the agent
-	// speaks first.
+	// speaks first. Up to 4096 characters after trimming.
 	Greeting param.Opt[string] `json:"greeting,omitzero"`
-	// A name for your own reference, 1 to 100 characters.
+	// A name for your own reference, 1 to 100 characters. Up to 100 characters after
+	// trimming.
 	Name param.Opt[string] `json:"name,omitzero"`
 	// text: Sent turns the caller's speech into text and the agent's text into speech,
 	// so the agent exchanges text frames. audio: the agent receives and sends the
-	// sound itself.
+	// sound itself. Use text or audio. Trimmed and matched ignoring case.
 	SessionType param.Opt[string] `json:"session_type,omitzero"`
 	// Where the gateway connects to the agent for each call: an absolute wss:// URL on
 	// a public host, at most 2,048 characters. The host is looked up when the agent is
 	// saved and must resolve to a public address. The handshake is signed with the
 	// agent's signing_secret. Leave it out and the agent dials in instead, connecting
-	// to the gateway with your API key.
+	// to the gateway with your API key. Up to 2048 characters after trimming.
 	WebsocketURL param.Opt[string] `json:"websocket_url,omitzero"`
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
@@ -637,17 +638,19 @@ type VoiceAgentGetParams struct {
 }
 
 type VoiceAgentUpdateParams struct {
-	// A new greeting, or null for none.
+	// A new greeting, or null for none. Up to 4096 characters after trimming.
 	Greeting param.Opt[string] `json:"greeting,omitzero"`
-	// A new wss:// URL, or null for an agent that dials in.
+	// A new wss:// URL, or null for an agent that dials in. Up to 2048 characters
+	// after trimming.
 	WebsocketURL param.Opt[string] `json:"websocket_url,omitzero"`
-	// A new name, 1 to 100 characters.
+	// A new name, 1 to 100 characters. Up to 100 characters after trimming.
 	Name param.Opt[string] `json:"name,omitzero"`
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
 	// text or audio. Changing it drops the settings the other type cannot have
-	// (speech, audio, greeting) unless the body sends them.
+	// (speech, audio, greeting) unless the body sends them. Use text or audio. Trimmed
+	// and matched ignoring case.
 	SessionType    param.Opt[string] `json:"session_type,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -694,7 +697,8 @@ func (r VoiceAgentListParams) URLQuery() (v url.Values, err error) {
 }
 
 type VoiceAgentDeleteParams struct {
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	paramObj
 }
@@ -707,6 +711,7 @@ func (r *VoiceAgentDeleteParams) UnmarshalJSON(data []byte) error {
 }
 
 type VoiceAgentRotateSecretParams struct {
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

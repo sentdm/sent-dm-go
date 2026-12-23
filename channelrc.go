@@ -169,7 +169,8 @@ func (r *APIResponseOfRcsAgent) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// The registered address of the company behind the agent.
+// For a new application supply street, city, state, postal_code and country. Older
+// records may omit address fields.
 type RcsAddress struct {
 	City       string `json:"city" api:"nullable"`
 	Country    string `json:"country" api:"nullable"`
@@ -203,7 +204,8 @@ func (r RcsAddress) ToParam() RcsAddressParam {
 	return param.Override[RcsAddressParam](json.RawMessage(r.RawJSON()))
 }
 
-// The registered address of the company behind the agent.
+// For a new application supply street, city, state, postal_code and country. Older
+// records may omit address fields.
 type RcsAddressParam struct {
 	City       param.Opt[string] `json:"city,omitzero"`
 	Country    param.Opt[string] `json:"country,omitzero"`
@@ -259,7 +261,8 @@ type RcsAgent struct {
 	DisplayName                string    `json:"display_name" api:"nullable"`
 	EntityType                 string    `json:"entity_type" api:"nullable"`
 	HelpMessage                string    `json:"help_message" api:"nullable"`
-	// The registered address of the company behind the agent.
+	// For a new application supply street, city, state, postal_code and country. Older
+	// records may omit address fields.
 	OfficialAddress         RcsAddress `json:"official_address" api:"nullable"`
 	OptInProcessDescription string     `json:"opt_in_process_description" api:"nullable"`
 	// The number the agent sends from, derived from brand_phone_number.
@@ -397,7 +400,8 @@ type ChannelRcNewParams struct {
 	//
 	// Any of "VERIFICATION", "NOTIFICATIONS", "MARKETING", "MULTI_USE".
 	AgentUseCase ChannelRcNewParamsAgentUseCase `json:"agent_use_case,omitzero"`
-	// The registered address of the company behind the agent.
+	// For a new application supply street, city, state, postal_code and country. Older
+	// records may omit address fields.
 	OfficialAddress RcsAddressParam `json:"official_address,omitzero"`
 	// Examples of what the agent will send, for the review.
 	SampleMessages []string `json:"sample_messages,omitzero"`

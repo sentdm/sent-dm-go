@@ -419,13 +419,7 @@ func (r *TemplatePending) UnmarshalJSON(data []byte) error {
 // channel. rcs is the one true override: it may accompany either strategy to vary
 // the copy, but cannot stand alone.
 type TemplateBody struct {
-	// MMS-specific content — subject, text and attachments.
-	//
-	// Like Rcs, an override that cannot stand on its own: a template still needs a
-	// MultiChannel body or the Sms + Whatsapp pair to be deliverable at all. Without
-	// this slot MMS renders the shared or SMS body, so it is only needed for
-	// MMS-specific copy, a subject or attachments. When present it replaces that body
-	// on MMS rather than adding to it.
+	// Supply nonblank template text, one media item, or both.
 	Mms TemplateMmsBodyContent `json:"mms" api:"nullable"`
 	// The shared body, used for every channel. One half of the choice described above.
 	MultiChannel TemplateBodyContent `json:"multiChannel" api:"nullable"`
@@ -475,13 +469,7 @@ func (r TemplateBody) ToParam() TemplateBodyParam {
 // channel. rcs is the one true override: it may accompany either strategy to vary
 // the copy, but cannot stand alone.
 type TemplateBodyParam struct {
-	// MMS-specific content — subject, text and attachments.
-	//
-	// Like Rcs, an override that cannot stand on its own: a template still needs a
-	// MultiChannel body or the Sms + Whatsapp pair to be deliverable at all. Without
-	// this slot MMS renders the shared or SMS body, so it is only needed for
-	// MMS-specific copy, a subject or attachments. When present it replaces that body
-	// on MMS rather than adding to it.
+	// Supply nonblank template text, one media item, or both.
 	Mms TemplateMmsBodyContentParam `json:"mms,omitzero"`
 	// The shared body, used for every channel. One half of the choice described above.
 	MultiChannel TemplateBodyContentParam `json:"multiChannel,omitzero"`
@@ -595,9 +583,13 @@ func (r *TemplateBodyContentParam) UnmarshalJSON(data []byte) error {
 
 // Interactive button in a message template
 type TemplateButton struct {
-	// Properties specific to the button type
+	// Except for OTP, include text. QUICK_REPLY needs quickReplyType, PHONE_NUMBER
+	// needs countryCode and phoneNumber, COPY_CODE needs offerCode, VOICE_CALL needs
+	// activeFor, and URL needs urlType and url. A dynamic URL needs one trailing
+	// variable.
 	Props TemplateButtonProps `json:"props" api:"required"`
-	// The type of button (e.g., QUICK_REPLY, URL, PHONE_NUMBER, VOICE_CALL, COPY_CODE)
+	// Use QUICK_REPLY, URL, VOICE_CALL, PHONE_NUMBER, COPY_CODE or OTP. Button types
+	// are case-sensitive.
 	Type string `json:"type" api:"required"`
 	// The button's identifier (1-based index), unique within the template.
 	//
@@ -636,9 +628,13 @@ func (r TemplateButton) ToParam() TemplateButtonParam {
 //
 // The properties Props, Type are required.
 type TemplateButtonParam struct {
-	// Properties specific to the button type
+	// Except for OTP, include text. QUICK_REPLY needs quickReplyType, PHONE_NUMBER
+	// needs countryCode and phoneNumber, COPY_CODE needs offerCode, VOICE_CALL needs
+	// activeFor, and URL needs urlType and url. A dynamic URL needs one trailing
+	// variable.
 	Props TemplateButtonPropsParam `json:"props,omitzero" api:"required"`
-	// The type of button (e.g., QUICK_REPLY, URL, PHONE_NUMBER, VOICE_CALL, COPY_CODE)
+	// Use QUICK_REPLY, URL, VOICE_CALL, PHONE_NUMBER, COPY_CODE or OTP. Button types
+	// are case-sensitive.
 	Type string `json:"type" api:"required"`
 	// The button's identifier (1-based index), unique within the template.
 	//
@@ -659,11 +655,16 @@ func (r *TemplateButtonParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Except for OTP, include text. QUICK_REPLY needs quickReplyType, PHONE_NUMBER
+// needs countryCode and phoneNumber, COPY_CODE needs offerCode, VOICE_CALL needs
+// activeFor, and URL needs urlType and url. A dynamic URL needs one trailing
+// variable.
 type TemplateButtonProps struct {
-	ActiveFor      int64  `json:"activeFor" api:"required"`
-	CountryCode    string `json:"countryCode" api:"required"`
-	OfferCode      string `json:"offerCode" api:"required"`
-	PhoneNumber    string `json:"phoneNumber" api:"required"`
+	ActiveFor   int64  `json:"activeFor" api:"required"`
+	CountryCode string `json:"countryCode" api:"required"`
+	OfferCode   string `json:"offerCode" api:"required"`
+	PhoneNumber string `json:"phoneNumber" api:"required"`
+	// For QUICK_REPLY, use custom or pre-configured.
 	QuickReplyType string `json:"quickReplyType" api:"required"`
 	// The button's label. Required for every button type, and capped at
 	// TemplateContentLimits.MaxButtonTextLength (25) characters.
@@ -677,9 +678,10 @@ type TemplateButtonProps struct {
 	// AUTHENTICATION OTP buttons are the exception: Meta auto-localizes their label
 	// from the template language, and the converter drops whatever text was sent.
 	Text string `json:"text" api:"required"`
-	// Static URLs have no variables. A dynamic URL ends in its single variable
-	// placeholder.
-	URL     string `json:"url" api:"required"`
+	// An HTTP or HTTPS address. Static URLs have no variables. A dynamic URL ends in
+	// its single variable placeholder.
+	URL string `json:"url" api:"required"`
+	// For URL, use static or dynamic.
 	URLType string `json:"urlType" api:"required"`
 	// Variables embedded in a dynamic URL button (only when UrlType = dynamic). Count
 	// is capped by TemplateContentLimits.MaxUrlButtonVariables; the placeholder must
@@ -724,13 +726,19 @@ func (r TemplateButtonProps) ToParam() TemplateButtonPropsParam {
 	return param.Override[TemplateButtonPropsParam](json.RawMessage(r.RawJSON()))
 }
 
+// Except for OTP, include text. QUICK_REPLY needs quickReplyType, PHONE_NUMBER
+// needs countryCode and phoneNumber, COPY_CODE needs offerCode, VOICE_CALL needs
+// activeFor, and URL needs urlType and url. A dynamic URL needs one trailing
+// variable.
+//
 // The properties ActiveFor, CountryCode, OfferCode, PhoneNumber, QuickReplyType,
 // Text, URL, URLType, Variables are required.
 type TemplateButtonPropsParam struct {
-	ActiveFor      int64  `json:"activeFor" api:"required"`
-	CountryCode    string `json:"countryCode" api:"required"`
-	OfferCode      string `json:"offerCode" api:"required"`
-	PhoneNumber    string `json:"phoneNumber" api:"required"`
+	ActiveFor   int64  `json:"activeFor" api:"required"`
+	CountryCode string `json:"countryCode" api:"required"`
+	OfferCode   string `json:"offerCode" api:"required"`
+	PhoneNumber string `json:"phoneNumber" api:"required"`
+	// For QUICK_REPLY, use custom or pre-configured.
 	QuickReplyType string `json:"quickReplyType" api:"required"`
 	// The button's label. Required for every button type, and capped at
 	// TemplateContentLimits.MaxButtonTextLength (25) characters.
@@ -744,9 +752,10 @@ type TemplateButtonPropsParam struct {
 	// AUTHENTICATION OTP buttons are the exception: Meta auto-localizes their label
 	// from the template language, and the converter drops whatever text was sent.
 	Text string `json:"text" api:"required"`
-	// Static URLs have no variables. A dynamic URL ends in its single variable
-	// placeholder.
-	URL     string `json:"url" api:"required"`
+	// An HTTP or HTTPS address. Static URLs have no variables. A dynamic URL ends in
+	// its single variable placeholder.
+	URL string `json:"url" api:"required"`
+	// For URL, use static or dynamic.
 	URLType string `json:"urlType" api:"required"`
 	// Variables embedded in a dynamic URL button (only when UrlType = dynamic). Count
 	// is capped by TemplateContentLimits.MaxUrlButtonVariables; the placeholder must
@@ -862,7 +871,7 @@ type TemplateFooter struct {
 	Template string `json:"template" api:"required"`
 	// The type of footer (typically "text")
 	Type string `json:"type" api:"nullable"`
-	// Omit or pass an empty list. Footers do not support variables.
+	// Footer text cannot contain variables. Omit this list or leave it empty.
 	Variables []TemplateVariable `json:"variables" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -897,7 +906,7 @@ type TemplateFooterParam struct {
 	Template string `json:"template" api:"required"`
 	// The type of footer (typically "text")
 	Type param.Opt[string] `json:"type,omitzero"`
-	// Omit or pass an empty list. Footers do not support variables.
+	// Footer text cannot contain variables. Omit this list or leave it empty.
 	Variables []TemplateVariableParam `json:"variables,omitzero"`
 	paramObj
 }
@@ -926,7 +935,7 @@ type TemplateHeader struct {
 	// per-send asset, because that one is the customer's and may live behind a signed
 	// CDN link. This one is the review sample, has to outlive every resubmission, and
 	// so must be ours. Do not "fix" one to match the other.
-	ExampleURL string `json:"example_url" api:"nullable" format:"uri"`
+	ExampleURL string `json:"example_url" api:"nullable"`
 	// The map pin a location header drops. Meta wants none of this at creation — the
 	// component is just {"type":"header","format":"location"} — so these values exist
 	// for Sent: a preview, and the default a StaticResource header falls back to at
@@ -955,7 +964,7 @@ type TemplateHeader struct {
 	// Kept lowercase because MetaToTemplateConverter writes Meta's format through
 	// ToLowerInvariant() into this field on import, and the two are compared directly.
 	Type string `json:"type" api:"nullable"`
-	// List of variables used in the header template
+	// A text header accepts one variable. A location header can contain four.
 	Variables []TemplateVariable `json:"variables" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1003,7 +1012,7 @@ type TemplateHeaderParam struct {
 	// per-send asset, because that one is the customer's and may live behind a signed
 	// CDN link. This one is the review sample, has to outlive every resubmission, and
 	// so must be ours. Do not "fix" one to match the other.
-	ExampleURL param.Opt[string] `json:"example_url,omitzero" format:"uri"`
+	ExampleURL param.Opt[string] `json:"example_url,omitzero"`
 	// Header kinds supported for Meta submission. Saving a draft can apply text rules
 	// to an unknown kind; submission rejects unsupported kinds. On creation, media
 	// headers require an s.dm sample in example_url or the media variable's sample. On
@@ -1027,7 +1036,7 @@ type TemplateHeaderParam struct {
 	// Upload work, alongside the code that lets such a template be approved in the
 	// first place.
 	StaticResource param.Opt[bool] `json:"static_resource,omitzero"`
-	// List of variables used in the header template
+	// A text header accepts one variable. A location header can contain four.
 	Variables []TemplateVariableParam `json:"variables,omitzero"`
 	// The map pin a location header drops. Meta wants none of this at creation — the
 	// component is just {"type":"header","format":"location"} — so these values exist
@@ -1106,8 +1115,9 @@ func (r *TemplateHeaderLocationParam) UnmarshalJSON(data []byte) error {
 type TemplateMediaItem struct {
 	// Optional, case-insensitive: image, video, document or contact.
 	MediaType string `json:"mediaType" api:"nullable"`
-	// Public HTTPS URL with a DNS hostname. IP literals are refused.
-	URL string `json:"url" format:"uri"`
+	// When supplied, use a public HTTPS URL with a DNS hostname. IP literals are
+	// refused.
+	URL string `json:"url"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		MediaType   respjson.Field
@@ -1136,8 +1146,9 @@ func (r TemplateMediaItem) ToParam() TemplateMediaItemParam {
 type TemplateMediaItemParam struct {
 	// Optional, case-insensitive: image, video, document or contact.
 	MediaType param.Opt[string] `json:"mediaType,omitzero"`
-	// Public HTTPS URL with a DNS hostname. IP literals are refused.
-	URL param.Opt[string] `json:"url,omitzero" format:"uri"`
+	// When supplied, use a public HTTPS URL with a DNS hostname. IP literals are
+	// refused.
+	URL param.Opt[string] `json:"url,omitzero"`
 	paramObj
 }
 
@@ -1149,20 +1160,7 @@ func (r *TemplateMediaItemParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// MMS-specific body content.
-//
-// Why MMS needs its own type when the other channels share one: it is the only
-// channel with a subject line and the only one with attachments. Every other
-// channel's body is text and variables, which is exactly what TemplateBodyContent
-// already is. Putting Subject and Media on the shared type instead would give sms,
-// whatsapp and rcs two members none of them can ever use.
-//
-// Derives from TemplateBodyContent so that every existing consumer of a body slot
-// — MessageUtils.ConvertVariableToReadable,
-// TemplateDefinition.GetRequiredVariables,
-// TemplateDefinitionValidator.ApplyBodyContentRules — reads it with no change. The
-// two extra members are what the MMS strategy and the provider request need on
-// top.
+// Supply nonblank template text, one media item, or both.
 type TemplateMmsBodyContent struct {
 	// Attachments carried by every send on this template, in order. A per-send
 	// media_urls on the request replaces this list rather than adding to it, so a
@@ -1200,20 +1198,7 @@ func (r TemplateMmsBodyContent) ToParam() TemplateMmsBodyContentParam {
 	return param.Override[TemplateMmsBodyContentParam](json.RawMessage(r.RawJSON()))
 }
 
-// MMS-specific body content.
-//
-// Why MMS needs its own type when the other channels share one: it is the only
-// channel with a subject line and the only one with attachments. Every other
-// channel's body is text and variables, which is exactly what TemplateBodyContent
-// already is. Putting Subject and Media on the shared type instead would give sms,
-// whatsapp and rcs two members none of them can ever use.
-//
-// Derives from TemplateBodyContent so that every existing consumer of a body slot
-// — MessageUtils.ConvertVariableToReadable,
-// TemplateDefinition.GetRequiredVariables,
-// TemplateDefinitionValidator.ApplyBodyContentRules — reads it with no change. The
-// two extra members are what the MMS strategy and the provider request need on
-// top.
+// Supply nonblank template text, one media item, or both.
 type TemplateMmsBodyContentParam struct {
 	// Attachments carried by every send on this template, in order. A per-send
 	// media_urls on the request replaces this list rather than adding to it, so a
@@ -1244,7 +1229,8 @@ type TemplateRefParam struct {
 	ID param.Opt[string] `json:"id,omitzero" format:"uuid"`
 	// Template name (mutually exclusive with id and slug)
 	Name param.Opt[string] `json:"name,omitzero"`
-	// Up to 100 characters after normalization. A UUID must be supplied as id.
+	// Trimmed and lowercased. If nonblank, use up to 100 letters, digits and
+	// underscores, starting with a letter or digit. A UUID must be supplied as id.
 	Slug param.Opt[string] `json:"slug,omitzero"`
 	// Values by variable name. Omit or leave blank to use a configured default.
 	// Missing media slots are required only when all resolved channels are WhatsApp.
@@ -1264,9 +1250,11 @@ type TemplateVariable struct {
 	// The variable's name, and the key callers use for it in a send request's
 	// parameters object. Must start with a letter and hold only letters, digits and
 	// underscores.
-	Name  string                `json:"name" api:"required"`
+	Name string `json:"name" api:"required"`
+	// For variable, supply variableType and a sample (optional for authentication
+	// templates). For link, supply url. For media, supply mediaType.
 	Props TemplateVariableProps `json:"props" api:"required"`
-	// One of variable, link or media. Decides which Props fields are required.
+	// Use variable, link or media. Each type requires different props.
 	Type string `json:"type" api:"required"`
 	// The variable's index, and the number its {{index:variable}} placeholder refers
 	// to.
@@ -1307,9 +1295,11 @@ type TemplateVariableParam struct {
 	// The variable's name, and the key callers use for it in a send request's
 	// parameters object. Must start with a letter and hold only letters, digits and
 	// underscores.
-	Name  string                     `json:"name" api:"required"`
+	Name string `json:"name" api:"required"`
+	// For variable, supply variableType and a sample (optional for authentication
+	// templates). For link, supply url. For media, supply mediaType.
 	Props TemplateVariablePropsParam `json:"props,omitzero" api:"required"`
-	// One of variable, link or media. Decides which Props fields are required.
+	// Use variable, link or media. Each type requires different props.
 	Type string `json:"type" api:"required"`
 	// The variable's index, and the number its {{index:variable}} placeholder refers
 	// to.
@@ -1330,6 +1320,8 @@ func (r *TemplateVariableParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// For variable, supply variableType and a sample (optional for authentication
+// templates). For link, supply url. For media, supply mediaType.
 type TemplateVariableProps struct {
 	// Media format. A header media slot can supply a sample without a static URL.
 	MediaType string `json:"mediaType" api:"required"`
@@ -1338,8 +1330,9 @@ type TemplateVariableProps struct {
 	// a JSON number or boolean here and normalizes it — see
 	// JsonScalarToStringConverter for why — and guarantees it is always serialized
 	// back out as a JSON string.
-	Sample       string `json:"sample" api:"required"`
-	URL          string `json:"url" api:"required"`
+	Sample string `json:"sample" api:"required"`
+	URL    string `json:"url" api:"required"`
+	// Variable type: text, link, image or file.
 	VariableType string `json:"variableType" api:"required"`
 	Alt          string `json:"alt" api:"nullable"`
 	Regex        string `json:"regex" api:"nullable"`
@@ -1373,6 +1366,9 @@ func (r TemplateVariableProps) ToParam() TemplateVariablePropsParam {
 	return param.Override[TemplateVariablePropsParam](json.RawMessage(r.RawJSON()))
 }
 
+// For variable, supply variableType and a sample (optional for authentication
+// templates). For link, supply url. For media, supply mediaType.
+//
 // The properties MediaType, Sample, URL, VariableType are required.
 type TemplateVariablePropsParam struct {
 	// Media format. A header media slot can supply a sample without a static URL.
@@ -1382,8 +1378,9 @@ type TemplateVariablePropsParam struct {
 	// a JSON number or boolean here and normalizes it — see
 	// JsonScalarToStringConverter for why — and guarantees it is always serialized
 	// back out as a JSON string.
-	Sample       string            `json:"sample" api:"required"`
-	URL          string            `json:"url" api:"required"`
+	Sample string `json:"sample" api:"required"`
+	URL    string `json:"url" api:"required"`
+	// Variable type: text, link, image or file.
 	VariableType string            `json:"variableType" api:"required"`
 	Alt          param.Opt[string] `json:"alt,omitzero"`
 	Regex        param.Opt[string] `json:"regex,omitzero"`
@@ -1422,7 +1419,7 @@ func (r *TemplatesList) UnmarshalJSON(data []byte) error {
 
 type TemplateNewParams struct {
 	// Template category: MARKETING, UTILITY, AUTHENTICATION (optional, auto-detected
-	// if not provided)
+	// if not provided) When nonblank, use MARKETING, UTILITY or AUTHENTICATION.
 	Category param.Opt[string] `json:"category,omitzero"`
 	// Reserved after trimming, ignoring case: from-org-template,
 	// from-inherited-template, from-agent and from-mcp.
@@ -1431,7 +1428,7 @@ type TemplateNewParams struct {
 	Language param.Opt[string] `json:"language,omitzero"`
 	// Template display name (optional). When omitted or blank, a name is generated
 	// from the template's content. It can be changed afterwards with PUT
-	// /v3/templates/{id}.
+	// /v3/templates/{id}. Up to 255 characters after trimming.
 	Name param.Opt[string] `json:"name,omitzero"`
 	// Create this template automatically on every sender profile of the organization,
 	// now and in future (default: false). Accepted only from an organization that has
@@ -1464,7 +1461,8 @@ type TemplateGetParams struct {
 }
 
 type TemplateUpdateParams struct {
-	// Template category: MARKETING, UTILITY, AUTHENTICATION
+	// Template category: MARKETING, UTILITY, AUTHENTICATION When nonblank, use
+	// MARKETING, UTILITY or AUTHENTICATION.
 	Category param.Opt[string] `json:"category,omitzero"`
 	// Template language code (e.g., en_US)
 	Language param.Opt[string] `json:"language,omitzero"`

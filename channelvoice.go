@@ -638,7 +638,7 @@ type ChannelVoiceNewParams struct {
 	// signed with the callback_secret the response returns, the same way your webhooks
 	// are signed. Turning the number on again with a different URL replaces it and
 	// keeps the secret. Required unless agent_id is sent.
-	CallbackURL param.Opt[string] `json:"callback_url,omitzero" format:"uri"`
+	CallbackURL param.Opt[string] `json:"callback_url,omitzero"`
 	// Make this the line app-originated calls are placed from when a voice token names
 	// no number. Omit it and your first voice number takes that role; a later one
 	// leaves it where it is.
@@ -680,7 +680,7 @@ type ChannelVoiceUpdateParams struct {
 	// A new callback URL for the number, active or not: an absolute HTTP or HTTPS URL
 	// on a public host, where Sent asks what to do with each call. The signing secret
 	// is kept.
-	CallbackURL param.Opt[string] `json:"callback_url,omitzero" format:"uri"`
+	CallbackURL param.Opt[string] `json:"callback_url,omitzero"`
 	// true makes this the line app-originated calls are placed from when a voice token
 	// names no number. false is refused: an account with active voice numbers always
 	// has exactly one default, so the default moves by giving it to another number.
@@ -723,6 +723,7 @@ type ChannelVoiceListParams struct {
 }
 
 type ChannelVoiceRotateSecretParams struct {
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -737,6 +738,7 @@ func (r *ChannelVoiceRotateSecretParams) UnmarshalJSON(data []byte) error {
 }
 
 type ChannelVoiceTestParams struct {
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

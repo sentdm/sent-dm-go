@@ -948,6 +948,7 @@ func (r *MessageStatusEvent) UnmarshalJSON(data []byte) error {
 }
 
 type MessageCancelParams struct {
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -962,6 +963,7 @@ func (r *MessageCancelParams) UnmarshalJSON(data []byte) error {
 }
 
 type MessageResendParams struct {
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -1067,7 +1069,8 @@ type MessageSendParams struct {
 	// with optional parameters.
 	Template TemplateRefParam `json:"template,omitzero"`
 	// Recipient numbers that can be normalized to E.164. Responses can echo the input
-	// without a leading plus.
+	// without a leading plus. The deployment's recipient limit applies (default 1,000
+	// per request).
 	To []string `json:"to,omitzero"`
 	paramObj
 }

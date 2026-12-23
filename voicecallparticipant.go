@@ -309,8 +309,9 @@ func (r *VoiceCallParticipantAddParams) UnmarshalJSON(data []byte) error {
 }
 
 type VoiceCallParticipantRemoveParams struct {
-	ID              string            `path:"id" api:"required" json:"-"`
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	ID         string            `path:"id" api:"required" json:"-"`
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	paramObj
 }
@@ -323,7 +324,8 @@ func (r *VoiceCallParticipantRemoveParams) UnmarshalJSON(data []byte) error {
 }
 
 type VoiceCallParticipantRemoveAllParams struct {
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	paramObj
 }

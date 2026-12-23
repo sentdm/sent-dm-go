@@ -54,7 +54,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 					},
 					Media: []sentdm.TemplateMediaItemParam{{
 						MediaType: sentdm.String("mediaType"),
-						URL:       sentdm.String("https://example.com"),
+						URL:       sentdm.String("url"),
 					}},
 					Subject: sentdm.String("subject"),
 				},
@@ -156,7 +156,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 					PhoneNumber:    "x",
 					QuickReplyType: "x",
 					Text:           "text",
-					URL:            "https://",
+					URL:            "url",
 					URLType:        "x",
 					Variables: []sentdm.TemplateVariableParam{{
 						Name: "x",
@@ -201,7 +201,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 			},
 			Header: sentdm.TemplateHeaderParam{
 				Template:   "template",
-				ExampleURL: sentdm.String("https://example.com"),
+				ExampleURL: sentdm.String("example_url"),
 				Location: sentdm.TemplateHeaderLocationParam{
 					Address:   "x",
 					Latitude:  "x",
@@ -312,7 +312,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 						},
 						Media: []sentdm.TemplateMediaItemParam{{
 							MediaType: sentdm.String("mediaType"),
-							URL:       sentdm.String("https://example.com"),
+							URL:       sentdm.String("url"),
 						}},
 						Subject: sentdm.String("subject"),
 					},
@@ -401,7 +401,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 						PhoneNumber:    "x",
 						QuickReplyType: "x",
 						Text:           "text",
-						URL:            "https://",
+						URL:            "url",
 						URLType:        "x",
 						Variables: []sentdm.TemplateVariableParam{{
 							Name: "x",
@@ -446,7 +446,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 				},
 				Header: sentdm.TemplateHeaderParam{
 					Template:   "template",
-					ExampleURL: sentdm.String("https://example.com"),
+					ExampleURL: sentdm.String("example_url"),
 					Location: sentdm.TemplateHeaderLocationParam{
 						Address:   "x",
 						Latitude:  "x",

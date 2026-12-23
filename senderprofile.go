@@ -663,15 +663,10 @@ func (r *SenderProfileBillingRequestParam) UnmarshalJSON(data []byte) error {
 // permanently rather than being a list that accepts one entry: the constraint is
 // in the type, and there is no later widening to break the contract.
 type SenderProfileChannelsParam struct {
-	// Asks for an RCS agent of the profile's own, optionally with the full order form
-	// inline.
-	//
-	// Two modes, distinguished by whether any field is populated: "rcs": {} — intent
-	// only. Records that the profile wants its own agent; the order form is submitted
-	// separately through POST /v3/channels/rcs once the fields are ready. "rcs": {
-	// ...fields... } — full form. All required fields must be present; the agent is
-	// created alongside the profile in one call. Omitting opt_in_screenshot_url is
-	// allowed.
+	// An empty object or an object with only null values defers setup. For a full
+	// application supply every field except hosting_region, billing_category and
+	// opt_in_screenshot_url. Supply nonblank text, a complete official address, HTTP
+	// or HTTPS URLs and at least one sample message.
 	Rcs SenderProfileRcsParam `json:"rcs,omitzero"`
 	// One SMS market a profile sends in — a country and a sender type.
 	//
@@ -725,21 +720,20 @@ func (r *SenderProfileChannelsParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Asks for an RCS agent of the profile's own, optionally with the full order form
-// inline.
-//
-// Two modes, distinguished by whether any field is populated: "rcs": {} — intent
-// only. Records that the profile wants its own agent; the order form is submitted
-// separately through POST /v3/channels/rcs once the fields are ready. "rcs": {
-// ...fields... } — full form. All required fields must be present; the agent is
-// created alongside the profile in one call. Omitting opt_in_screenshot_url is
-// allowed.
+// An empty object or an object with only null values defers setup. For a full
+// application supply every field except hosting_region, billing_category and
+// opt_in_screenshot_url. Supply nonblank text, a complete official address, HTTP
+// or HTTPS URLs and at least one sample message.
 //
 // The property Description is required.
 type SenderProfileRcsParam struct {
-	Description                string            `json:"description" api:"required"`
-	AgentUseCase               param.Opt[string] `json:"agent_use_case,omitzero"`
-	BannerURL                  param.Opt[string] `json:"banner_url,omitzero"`
+	Description param.Opt[string] `json:"description,omitzero" api:"required"`
+	// Use case after trimming, case-insensitive: VERIFICATION, NOTIFICATIONS,
+	// MARKETING, MULTI_USE.
+	AgentUseCase param.Opt[string] `json:"agent_use_case,omitzero"`
+	BannerURL    param.Opt[string] `json:"banner_url,omitzero"`
+	// Billing category after trimming, case-insensitive: CONVERSATIONAL,
+	// SINGLE_MESSAGE, BASIC_MESSAGE.
 	BillingCategory            param.Opt[string] `json:"billing_category,omitzero"`
 	BrandColor                 param.Opt[string] `json:"brand_color,omitzero"`
 	BrandEmail                 param.Opt[string] `json:"brand_email,omitzero"`
@@ -753,9 +747,10 @@ type SenderProfileRcsParam struct {
 	DisplayName                param.Opt[string] `json:"display_name,omitzero"`
 	EntityType                 param.Opt[string] `json:"entity_type,omitzero"`
 	HelpMessage                param.Opt[string] `json:"help_message,omitzero"`
-	HostingRegion              param.Opt[string] `json:"hosting_region,omitzero"`
-	LogoURL                    param.Opt[string] `json:"logo_url,omitzero"`
-	OptInProcessDescription    param.Opt[string] `json:"opt_in_process_description,omitzero"`
+	// Region after trimming, case-insensitive: us, eu.
+	HostingRegion           param.Opt[string] `json:"hosting_region,omitzero"`
+	LogoURL                 param.Opt[string] `json:"logo_url,omitzero"`
+	OptInProcessDescription param.Opt[string] `json:"opt_in_process_description,omitzero"`
 	// Optional — uploaded separately and its URL may not be known at submission time.
 	OptInScreenshotURL    param.Opt[string] `json:"opt_in_screenshot_url,omitzero"`
 	PrivacyPolicyURL      param.Opt[string] `json:"privacy_policy_url,omitzero"`
@@ -764,7 +759,8 @@ type SenderProfileRcsParam struct {
 	TermsAndConditionsURL param.Opt[string] `json:"terms_and_conditions_url,omitzero"`
 	WebsiteURL            param.Opt[string] `json:"website_url,omitzero"`
 	SampleMessages        []string          `json:"sample_messages,omitzero"`
-	// The registered address of the company behind the agent.
+	// For a new application supply street, city, state, postal_code and country. Older
+	// records may omit address fields.
 	OfficialAddress RcsAddressParam `json:"official_address,omitzero"`
 	paramObj
 }
@@ -796,9 +792,8 @@ func (r *SenderProfileRcsParam) UnmarshalJSON(data []byte) error {
 type SenderProfileSMSParam struct {
 	// Two-letter country code after trimming.
 	Country string `json:"country" api:"required"`
-	// Provisionable types: LOCAL, TEN_DLC (alias 10DLC) and ALPHANUMERIC, subject to
-	// country availability. MOBILE, TOLL_FREE and SHORT_CODE return 422 on profile
-	// creation.
+	// Sender type, case-insensitive: TEN_DLC, 10DLC, LOCAL or ALPHANUMERIC.
+	// Availability depends on the market.
 	NumberType param.Opt[string] `json:"number_type,omitzero"`
 	// The sender's identity, where the caller chooses it rather than the carrier
 	// assigning it. Required when number_type is ALPHANUMERIC; omit for
@@ -941,8 +936,8 @@ type SenderProfileNewParams struct {
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
-	// Short name, which is also the SMS sender id — required. 3–11 characters of
-	// letters, numbers and spaces, with at least one letter.
+	// SMS sender ID. After trimming, use 3–11 ASCII letters, digits or spaces with at
+	// least one letter.
 	ShortName      param.Opt[string] `json:"short_name,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	// Who pays for what a sender profile sends.
@@ -993,8 +988,10 @@ type SenderProfileUpdateParams struct {
 	// ORGANIZATION_AND_SENDER_PROFILE. Cannot be cleared — a supplied value must be
 	// one of those.
 	Notifications param.Opt[string] `json:"notifications,omitzero"`
-	ShortName     param.Opt[string] `json:"short_name,omitzero"`
-	Name          param.Opt[string] `json:"name,omitzero"`
+	// SMS sender ID. After trimming, use 3–11 ASCII letters, digits or spaces with at
+	// least one letter.
+	ShortName param.Opt[string] `json:"short_name,omitzero"`
+	Name      param.Opt[string] `json:"name,omitzero"`
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`

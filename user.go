@@ -265,11 +265,12 @@ type UserListParams struct {
 }
 
 type UserInviteParams struct {
-	// User email address (required)
-	Email param.Opt[string] `json:"email,omitzero" format:"email"`
+	// One email address, up to 254 characters after trimming. No display name,
+	// internal whitespace, controls, commas or semicolons.
+	Email param.Opt[string] `json:"email,omitzero"`
 	// User full name (required)
 	Name param.Opt[string] `json:"name,omitzero"`
-	// User role: admin, billing, or developer (required)
+	// Required: admin, billing or developer. Matched ignoring case.
 	Role param.Opt[string] `json:"role,omitzero"`
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
@@ -288,7 +289,8 @@ func (r *UserInviteParams) UnmarshalJSON(data []byte) error {
 }
 
 type UserRemoveParams struct {
-	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	paramObj
 }
@@ -301,7 +303,7 @@ func (r *UserRemoveParams) UnmarshalJSON(data []byte) error {
 }
 
 type UserUpdateRoleParams struct {
-	// User role: admin, billing, or developer (required)
+	// Required: admin, billing or developer. Matched ignoring case.
 	Role param.Opt[string] `json:"role,omitzero"`
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
