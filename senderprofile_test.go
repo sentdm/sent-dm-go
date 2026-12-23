@@ -34,7 +34,7 @@ func TestSenderProfileNewWithOptionalParams(t *testing.T) {
 		},
 		Channels: sentdm.SenderProfileChannelsParam{
 			Rcs: sentdm.SenderProfileRcsParam{
-				Description:                sentdm.String("P"),
+				Description:                "P",
 				AgentUseCase:               sentdm.String("agent_use_case"),
 				BannerURL:                  sentdm.String("banner_url"),
 				BillingCategory:            sentdm.String("billing_category"),

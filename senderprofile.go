@@ -727,7 +727,7 @@ func (r *SenderProfileChannelsParam) UnmarshalJSON(data []byte) error {
 //
 // The property Description is required.
 type SenderProfileRcsParam struct {
-	Description param.Opt[string] `json:"description,omitzero" api:"required"`
+	Description string `json:"description" api:"required"`
 	// Use case after trimming, case-insensitive: VERIFICATION, NOTIFICATIONS,
 	// MARKETING, MULTI_USE.
 	AgentUseCase param.Opt[string] `json:"agent_use_case,omitzero"`
