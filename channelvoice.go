@@ -723,7 +723,6 @@ type ChannelVoiceListParams struct {
 }
 
 type ChannelVoiceRotateSecretParams struct {
-	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -738,7 +737,6 @@ func (r *ChannelVoiceRotateSecretParams) UnmarshalJSON(data []byte) error {
 }
 
 type ChannelVoiceTestParams struct {
-	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

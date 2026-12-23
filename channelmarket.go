@@ -12,7 +12,6 @@ import (
 
 	"github.com/sentdm/sent-dm-go/internal/apijson"
 	"github.com/sentdm/sent-dm-go/internal/apiquery"
-	shimjson "github.com/sentdm/sent-dm-go/internal/encoding/json"
 	"github.com/sentdm/sent-dm-go/internal/requestconfig"
 	"github.com/sentdm/sent-dm-go/option"
 	"github.com/sentdm/sent-dm-go/packages/param"
@@ -649,37 +648,24 @@ type ChannelMarketGetParams struct {
 }
 
 type ChannelMarketUpdateParams struct {
-	Channel string `path:"channel" api:"required" json:"-"`
-	Country string `path:"country" api:"required" json:"-"`
-	// Base for v3 request DTOs. The API key is not bound here:
-	// CustomerV3AuthenticationHandler reads it from the headers and endpoints read the
-	// customer from the CustomerId claim. An endpoint that takes no input uses
-	// FastEndpoints' EmptyRequest, because a request DTO with nothing to bind fails on
-	// its first request.
-	Body           ChannelMarketUpdateParamsBody
+	Channel        string            `path:"channel" api:"required" json:"-"`
+	Country        string            `path:"country" api:"required" json:"-"`
+	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// The compliance values a market registers with. `brand` and `campaign` apply to
+	// US `TEN_DLC`; other markets use keys from their own requirements for answers.
+	// Upload files separately.
+	Compliance MarketComplianceParam `json:"compliance,omitzero"`
 	paramObj
 }
 
 func (r ChannelMarketUpdateParams) MarshalJSON() (data []byte, err error) {
-	return shimjson.Marshal(r.Body)
+	type shadow ChannelMarketUpdateParams
+	return param.MarshalObject(r, (*shadow)(&r))
 }
 func (r *ChannelMarketUpdateParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
-}
-
-// Base for v3 request DTOs. The API key is not bound here:
-// CustomerV3AuthenticationHandler reads it from the headers and endpoints read the
-// customer from the CustomerId claim. An endpoint that takes no input uses
-// FastEndpoints' EmptyRequest, because a request DTO with nothing to bind fails on
-// its first request.
-type ChannelMarketUpdateParamsBody struct {
-}
-
-func (r ChannelMarketUpdateParamsBody) MarshalJSON() (data []byte, err error) {
-	type shadow ChannelMarketUpdateParamsBody
-	return param.MarshalObject(r, (*shadow)(&r))
 }
 
 type ChannelMarketListParams struct {

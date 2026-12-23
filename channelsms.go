@@ -610,7 +610,9 @@ type ChannelSMSNewParams struct {
 	// ALPHANUMERIC; optional for carrier-assigned types, which are procured
 	// afterwards.
 	SenderValue param.Opt[string] `json:"sender_value,omitzero"`
-	// ISO 3166-1 alpha-2 country.
+	// ISO 3166-1 alpha-2 country the sender operates in. Required on
+	// `POST /v3/channels/sms`. On `POST /v3/channels/{channel}/{country}/{type}` the
+	// market is the path, and the path's country is used over this one.
 	Country param.Opt[string] `json:"country,omitzero"`
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.

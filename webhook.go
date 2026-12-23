@@ -1574,7 +1574,6 @@ func (r *MessageEventPayload) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Base request for mutations that support sandbox mode, including DELETE.
 type MutationRequestParam struct {
 	// Set to true to simulate this change. Validation can read live data. Rate limits
 	// and replay handling still apply.
@@ -2421,8 +2420,7 @@ func (r WebhookListParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookDeleteParams struct {
-	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	// Base request for mutations that support sandbox mode, including DELETE.
+	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	MutationRequest MutationRequestParam
 	paramObj
 }
@@ -2457,7 +2455,6 @@ func (r WebhookListEventsParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookRotateSecretParams struct {
-	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

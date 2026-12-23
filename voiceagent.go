@@ -697,8 +697,7 @@ func (r VoiceAgentListParams) URLQuery() (v url.Values, err error) {
 }
 
 type VoiceAgentDeleteParams struct {
-	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	// Base request for mutations that support sandbox mode, including DELETE.
+	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	MutationRequest MutationRequestParam
 	paramObj
 }
@@ -711,7 +710,6 @@ func (r *VoiceAgentDeleteParams) UnmarshalJSON(data []byte) error {
 }
 
 type VoiceAgentRotateSecretParams struct {
-	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

@@ -1248,8 +1248,7 @@ type ProfileListParams struct {
 }
 
 type ProfileDeleteParams struct {
-	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	// Base request for mutations that support sandbox mode, including DELETE.
+	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	MutationRequest MutationRequestParam
 	paramObj
 }

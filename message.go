@@ -948,7 +948,6 @@ func (r *MessageStatusEvent) UnmarshalJSON(data []byte) error {
 }
 
 type MessageCancelParams struct {
-	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -963,7 +962,6 @@ func (r *MessageCancelParams) UnmarshalJSON(data []byte) error {
 }
 
 type MessageResendParams struct {
-	// Base request for mutations that support sandbox mode, including DELETE.
 	MutationRequest MutationRequestParam
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
