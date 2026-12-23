@@ -34,18 +34,18 @@ func TestSenderProfileNewWithOptionalParams(t *testing.T) {
 		},
 		Channels: sentdm.SenderProfileChannelsParam{
 			Rcs: sentdm.SenderProfileRcsParam{
-				Description:                "description",
+				Description:                sentdm.String("P"),
 				AgentUseCase:               sentdm.String("agent_use_case"),
 				BannerURL:                  sentdm.String("banner_url"),
 				BillingCategory:            sentdm.String("billing_category"),
-				BrandColor:                 sentdm.String("brand_color"),
-				BrandEmail:                 sentdm.String("brand_email"),
+				BrandColor:                 sentdm.String("#e1cb97"),
+				BrandEmail:                 sentdm.String("P"),
 				BrandName:                  sentdm.String("brand_name"),
 				BrandPhoneNumber:           sentdm.String("brand_phone_number"),
 				BriefCompanyDescription:    sentdm.String("brief_company_description"),
 				CompanyEin:                 sentdm.String("company_ein"),
 				ContactNameAndTitle:        sentdm.String("contact_name_and_title"),
-				CustomerSupportEmail:       sentdm.String("customer_support_email"),
+				CustomerSupportEmail:       sentdm.String("P"),
 				CustomerSupportPhoneNumber: sentdm.String("customer_support_phone_number"),
 				DisplayName:                sentdm.String("display_name"),
 				EntityType:                 sentdm.String("entity_type"),
@@ -74,13 +74,13 @@ func TestSenderProfileNewWithOptionalParams(t *testing.T) {
 				NumberType: sentdm.String("TEN_DLC"),
 				Numbers: []sentdm.SMSNumberRequestParam{{
 					AreaCode: sentdm.String("area_code"),
-					Quantity: sentdm.Int(0),
+					Quantity: sentdm.Int(1),
 				}},
 				SenderValue: sentdm.String("sender_value"),
 			},
 			Whatsapp: sentdm.SenderProfileWhatsappParam{
-				PhoneNumberID: sentdm.String("phone_number_id"),
-				WabaID:        sentdm.String("waba_id"),
+				PhoneNumberID: sentdm.String("x"),
+				WabaID:        sentdm.String("P"),
 			},
 		},
 		Compliance: sentdm.MarketComplianceParam{
@@ -179,7 +179,7 @@ func TestSenderProfileUpdateWithOptionalParams(t *testing.T) {
 		sentdm.SenderProfileUpdateParams{
 			Description:    param.Null[string](),
 			Name:           sentdm.String("Example Retail Renamed"),
-			Notifications:  param.Null[string](),
+			Notifications:  sentdm.String("ORGANIZATION"),
 			Sandbox:        sentdm.Bool(false),
 			ShortName:      sentdm.String("EXMPL"),
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
@@ -208,8 +208,8 @@ func TestSenderProfileListWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.SenderProfiles.List(context.TODO(), sentdm.SenderProfileListParams{
-		Page:     sentdm.Int(0),
-		PageSize: sentdm.Int(0),
+		Page:     sentdm.Int(1),
+		PageSize: sentdm.Int(1),
 	})
 	if err != nil {
 		var apierr *sentdm.Error

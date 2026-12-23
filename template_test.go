@@ -182,7 +182,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 			}},
 			DefinitionVersion: sentdm.String("1.0"),
 			Footer: sentdm.TemplateFooterParam{
-				Template: "template",
+				Template: "P",
 				Type:     sentdm.String("type"),
 				Variables: []sentdm.TemplateVariableParam{{
 					Name: "x",
@@ -427,7 +427,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 				}},
 				DefinitionVersion: sentdm.String("definitionVersion"),
 				Footer: sentdm.TemplateFooterParam{
-					Template: "template",
+					Template: "P",
 					Type:     sentdm.String("type"),
 					Variables: []sentdm.TemplateVariableParam{{
 						Name: "x",
@@ -504,8 +504,8 @@ func TestTemplateListWithOptionalParams(t *testing.T) {
 	_, err := client.Templates.List(context.TODO(), sentdm.TemplateListParams{
 		Category:            sentdm.String("category"),
 		IsWelcomePlayground: sentdm.Bool(true),
-		Page:                sentdm.Int(0),
-		PageSize:            sentdm.Int(0),
+		Page:                sentdm.Int(1),
+		PageSize:            sentdm.Int(1),
 		Search:              sentdm.String("search"),
 		Status:              sentdm.String("status"),
 		XProfileID:          sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),

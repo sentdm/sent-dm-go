@@ -111,10 +111,9 @@ func NewChannelRcService(opts ...option.RequestOption) (r ChannelRcService) {
 // Returns **the agent** — the form as stored, plus `id` and `status`. Not your
 // other channels, which this call cannot have changed.
 //
-// `status` is `PROVISIONING` until the agent is handed to the carriers and
-// approved. **`GET /v3/channels` reports `rcs: null` until then** — a channel row
-// is what routing reads to decide you are sendable, and writing one for an
-// unapproved agent would claim a channel that cannot carry traffic.
+// The agent starts in `PROVISIONING`. It can appear in `GET /v3/channels` at
+// carrier handoff, with `PENDING_REVIEW` during verification or launch. Wait for
+// `ACTIVE` before sending.
 //
 // Send `x-profile-id` with an organization key to ask for one of your profiles'
 // agents.
@@ -170,7 +169,8 @@ func (r *APIResponseOfRcsAgent) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// The registered address of the company behind the agent.
+// For a new application supply street, city, state, postal_code and country. Older
+// records may omit address fields.
 type RcsAddress struct {
 	City       string `json:"city" api:"nullable"`
 	Country    string `json:"country" api:"nullable"`
@@ -204,7 +204,8 @@ func (r RcsAddress) ToParam() RcsAddressParam {
 	return param.Override[RcsAddressParam](json.RawMessage(r.RawJSON()))
 }
 
-// The registered address of the company behind the agent.
+// For a new application supply street, city, state, postal_code and country. Older
+// records may omit address fields.
 type RcsAddressParam struct {
 	City       param.Opt[string] `json:"city,omitzero"`
 	Country    param.Opt[string] `json:"country,omitzero"`
@@ -260,7 +261,8 @@ type RcsAgent struct {
 	DisplayName                string    `json:"display_name" api:"nullable"`
 	EntityType                 string    `json:"entity_type" api:"nullable"`
 	HelpMessage                string    `json:"help_message" api:"nullable"`
-	// The registered address of the company behind the agent.
+	// For a new application supply street, city, state, postal_code and country. Older
+	// records may omit address fields.
 	OfficialAddress         RcsAddress `json:"official_address" api:"nullable"`
 	OptInProcessDescription string     `json:"opt_in_process_description" api:"nullable"`
 	// The number the agent sends from, derived from brand_phone_number.
@@ -355,20 +357,20 @@ type ChannelRcNewParams struct {
 	// submitted verbatim, so two spellings of one colour is only a way for the stored
 	// value to disagree with the form.
 	BrandColor param.Opt[string] `json:"brand_color,omitzero"`
-	BrandEmail param.Opt[string] `json:"brand_email,omitzero" format:"email"`
+	BrandEmail param.Opt[string] `json:"brand_email,omitzero"`
 	// The brand this agent presents over RCS.
 	//
 	// Not taken from your compliance.brand: a business may present a different brand
 	// on RCS than the one its 10DLC registration is filed against, and the carriers
 	// vet this one.
 	BrandName param.Opt[string] `json:"brand_name,omitzero"`
-	// The brand's own number. Also becomes the agent's canonical sending number for
-	// routing, which is why it is normalised to E.164 rather than stored as sent.
+	// Brand number with surrounding whitespace trimmed. The routing phone_number also
+	// gets a leading plus when missing. Embedded spaces and punctuation are preserved.
 	BrandPhoneNumber           param.Opt[string] `json:"brand_phone_number,omitzero"`
 	BriefCompanyDescription    param.Opt[string] `json:"brief_company_description,omitzero"`
 	CompanyEin                 param.Opt[string] `json:"company_ein,omitzero"`
 	ContactNameAndTitle        param.Opt[string] `json:"contact_name_and_title,omitzero"`
-	CustomerSupportEmail       param.Opt[string] `json:"customer_support_email,omitzero" format:"email"`
+	CustomerSupportEmail       param.Opt[string] `json:"customer_support_email,omitzero"`
 	CustomerSupportPhoneNumber param.Opt[string] `json:"customer_support_phone_number,omitzero"`
 	// What the agent is for, shown to recipients. Capped by the carriers, not by us.
 	Description param.Opt[string] `json:"description,omitzero"`
@@ -383,8 +385,8 @@ type ChannelRcNewParams struct {
 	OptInProcessDescription param.Opt[string] `json:"opt_in_process_description,omitzero"`
 	// Required by US carriers. Must be an absolute http(s) URL they can fetch.
 	PrivacyPolicyURL param.Opt[string] `json:"privacy_policy_url,omitzero" format:"uri"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox               param.Opt[bool]   `json:"sandbox,omitzero"`
 	StartMessage          param.Opt[string] `json:"start_message,omitzero"`
 	StopMessage           param.Opt[string] `json:"stop_message,omitzero"`
@@ -398,7 +400,8 @@ type ChannelRcNewParams struct {
 	//
 	// Any of "VERIFICATION", "NOTIFICATIONS", "MARKETING", "MULTI_USE".
 	AgentUseCase ChannelRcNewParamsAgentUseCase `json:"agent_use_case,omitzero"`
-	// The registered address of the company behind the agent.
+	// For a new application supply street, city, state, postal_code and country. Older
+	// records may omit address fields.
 	OfficialAddress RcsAddressParam `json:"official_address,omitzero"`
 	// Examples of what the agent will send, for the review.
 	SampleMessages []string `json:"sample_messages,omitzero"`

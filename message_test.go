@@ -153,6 +153,7 @@ func TestMessageSendWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.Messages.Send(context.TODO(), sentdm.MessageSendParams{
+		AgentID: param.Null[string](),
 		Channel: []string{"sms", "whatsapp"},
 		Channels: map[string][]sentdm.MessageChannelOptionsParam{
 			"foo": {{
@@ -167,7 +168,7 @@ func TestMessageSendWithOptionalParams(t *testing.T) {
 		Subject:     param.Null[string](),
 		Template: sentdm.TemplateRefParam{
 			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
+			Name: sentdm.String("name"),
 			Parameters: map[string]string{
 				"name":     "John Doe",
 				"order_id": "12345",
