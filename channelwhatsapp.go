@@ -64,7 +64,8 @@ func NewChannelWhatsappService(opts ...option.RequestOption) (r ChannelWhatsappS
 
 // Connects a WhatsApp Business Account shared with us through a Multi-Partner
 // Solution to the calling sender profile. Send `x-profile-id` for the profile the
-// account belongs to.
+// account belongs to. Sandbox checks the profile and simulates the connection
+// without contacting Meta.
 //
 // **Two fields, because everything else is derived.** `waba_id` says which of your
 // organization's shared accounts this is — you hold one per client, and nothing
@@ -106,7 +107,8 @@ func (r *ChannelWhatsappService) New(ctx context.Context, params ChannelWhatsapp
 
 // Standard API response envelope for all v3 endpoints
 type APIResponseOfWhatsappChannel struct {
-	// The profile's WhatsApp account. Its status is Meta's verification state.
+	// Local WhatsApp status. An active row is ACTIVE. Otherwise, a missing account or
+	// phone number ID means ACTION_NEEDED, and having both means PROVISIONING.
 	Data WhatsappChannel `json:"data" api:"nullable"`
 	// Error information
 	Error ErrorDetail `json:"error" api:"nullable"`
@@ -131,13 +133,14 @@ func (r *APIResponseOfWhatsappChannel) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// The profile's WhatsApp account. Its status is Meta's verification state.
+// Local WhatsApp status. An active row is ACTIVE. Otherwise, a missing account or
+// phone number ID means ACTION_NEEDED, and having both means PROVISIONING.
 type WhatsappChannel struct {
-	// Derived from the organization's shared-account listing, like SolutionId.
+	// Owner business from the organization's shared-account listing.
 	OwnerBusinessID string `json:"owner_business_id" api:"nullable"`
 	// The Meta phone-number id the profile sends from, or null when the account is
-	// connected but no number has been named yet — which is what a provisioning status
-	// means here.
+	// connected but no number has been named yet. Select a number to resolve
+	// ACTION_NEEDED.
 	PhoneNumberID string `json:"phone_number_id" api:"nullable"`
 	// A sentence for reason_code, saying what to do where it is yours. Omitted while
 	// ACTIVE.
@@ -147,15 +150,14 @@ type WhatsappChannel struct {
 	// this rather than on reason. Omitted while ACTIVE. Read-only; when nothing more
 	// specific is known it is the generic reason for the status.
 	ReasonCode string `json:"reason_code" api:"nullable"`
-	// Derived, not echoed. The request no longer accepts this — it is read off the
-	// organization's shared-account listing at connect time and reported back so a
-	// caller can see which partnership the account actually arrived through.
+	// The organization's recorded solution for a shared account. Null for its own
+	// account.
 	SolutionID string `json:"solution_id" api:"nullable"`
 	// Read-only. Never carries a token — the row holds that and it is not returned.
 	// ACTION_NEEDED when no account is connected or the account has no phone number:
 	// both are yours to do.
 	//
-	// Any of "PROVISIONING", "ACTION_NEEDED", "PENDING_REVIEW", "ACTIVE", "INACTIVE".
+	// Any of "PROVISIONING", "ACTION_NEEDED", "ACTIVE".
 	Status WhatsappChannelStatus `json:"status" api:"nullable"`
 	WabaID string                `json:"waba_id" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -184,11 +186,9 @@ func (r *WhatsappChannel) UnmarshalJSON(data []byte) error {
 type WhatsappChannelStatus string
 
 const (
-	WhatsappChannelStatusProvisioning  WhatsappChannelStatus = "PROVISIONING"
-	WhatsappChannelStatusActionNeeded  WhatsappChannelStatus = "ACTION_NEEDED"
-	WhatsappChannelStatusPendingReview WhatsappChannelStatus = "PENDING_REVIEW"
-	WhatsappChannelStatusActive        WhatsappChannelStatus = "ACTIVE"
-	WhatsappChannelStatusInactive      WhatsappChannelStatus = "INACTIVE"
+	WhatsappChannelStatusProvisioning WhatsappChannelStatus = "PROVISIONING"
+	WhatsappChannelStatusActionNeeded WhatsappChannelStatus = "ACTION_NEEDED"
+	WhatsappChannelStatusActive       WhatsappChannelStatus = "ACTIVE"
 )
 
 type ChannelWhatsappNewParams struct {
@@ -199,8 +199,8 @@ type ChannelWhatsappNewParams struct {
 	// Optional: omit it to connect the account and settle the number later. Nothing
 	// picks one on your behalf.
 	PhoneNumberID param.Opt[string] `json:"phone_number_id,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
 	// WhatsApp Business Account id — one of the accounts shared into your
 	// organization. Required: the organization holds one per client, and nothing but

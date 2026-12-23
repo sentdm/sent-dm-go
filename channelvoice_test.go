@@ -93,7 +93,7 @@ func TestChannelVoiceUpdateWithOptionalParams(t *testing.T) {
 		"number",
 		sentdm.ChannelVoiceUpdateParams{
 			AgentID:            sentdm.String("agent_id"),
-			CallbackURL:        sentdm.String("callback_url"),
+			CallbackURL:        sentdm.String("https://example.com"),
 			DefaultForAppCalls: sentdm.Bool(true),
 			Sandbox:            sentdm.Bool(false),
 			Status:             sentdm.ChannelVoiceUpdateParamsStatusActive,
