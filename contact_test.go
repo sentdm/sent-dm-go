@@ -118,8 +118,8 @@ func TestContactListWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Contacts.List(context.TODO(), sentdm.ContactListParams{
 		Channel:    sentdm.String("channel"),
-		Page:       sentdm.Int(0),
-		PageSize:   sentdm.Int(0),
+		Page:       sentdm.Int(1),
+		PageSize:   sentdm.Int(1),
 		Phone:      sentdm.String("phone"),
 		Search:     sentdm.String("search"),
 		XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
