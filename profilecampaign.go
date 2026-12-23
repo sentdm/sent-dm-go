@@ -46,8 +46,7 @@ func NewProfileCampaignService(opts ...option.RequestOption) (r ProfileCampaignS
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -73,8 +72,7 @@ func (r *ProfileCampaignService) New(ctx context.Context, profileID string, para
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -105,8 +103,7 @@ func (r *ProfileCampaignService) Update(ctx context.Context, campaignID string, 
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -131,8 +128,7 @@ func (r *ProfileCampaignService) List(ctx context.Context, profileID string, que
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //

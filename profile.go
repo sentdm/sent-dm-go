@@ -56,8 +56,7 @@ func NewProfileService(opts ...option.RequestOption) (r ProfileService) {
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -104,8 +103,7 @@ func (r *ProfileService) New(ctx context.Context, params ProfileNewParams, opts 
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -129,8 +127,7 @@ func (r *ProfileService) Get(ctx context.Context, profileID string, query Profil
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -191,8 +188,7 @@ func (r *ProfileService) Update(ctx context.Context, profileID string, params Pr
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -213,8 +209,7 @@ func (r *ProfileService) List(ctx context.Context, query ProfileListParams, opts
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //
@@ -248,8 +243,7 @@ func (r *ProfileService) Delete(ctx context.Context, profileID string, params Pr
 }
 
 // **Deprecated.** This endpoint is replaced by `/v3/sender-profiles` and will be
-// removed in a future release. It still behaves exactly as before, so nothing
-// needs to change today — but new integrations should use `/v3/sender-profiles`,
+// removed in a future release. New integrations should use `/v3/sender-profiles`,
 // which models a profile's markets, compliance, brand, campaigns and billing
 // explicitly.
 //

@@ -136,9 +136,9 @@ func (r *WebhookService) ListAutoPaging(ctx context.Context, params WebhookListP
 // Deletes a webhook you own. A sandbox request returns 204 without deleting
 // anything. Inherited webhooks return 409 CONFLICT_016. Use the owning
 // organization's credentials.
-func (r *WebhookService) Delete(ctx context.Context, id string, body WebhookDeleteParams, opts ...option.RequestOption) (err error) {
-	if !param.IsOmitted(body.XProfileID) {
-		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", body.XProfileID.Value)))
+func (r *WebhookService) Delete(ctx context.Context, id string, params WebhookDeleteParams, opts ...option.RequestOption) (err error) {
+	if !param.IsOmitted(params.XProfileID) {
+		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", params.XProfileID.Value)))
 	}
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
@@ -147,7 +147,7 @@ func (r *WebhookService) Delete(ctx context.Context, id string, body WebhookDele
 		return err
 	}
 	path := fmt.Sprintf("v3/webhooks/%s", id)
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, nil, nil, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, params, nil, opts...)
 	return err
 }
 
@@ -1132,8 +1132,7 @@ type InboundMessageEventPayload struct {
 	Channel string `json:"channel"`
 	// The currency of price: always USD. Sent with price and omitted without it.
 	Currency string `json:"currency" api:"nullable"`
-	// WhatsApp only: what the contact submitted in a Flow. Omitted on every other
-	// message, so their payloads keep the shape they have always had.
+	// The answers to a WhatsApp Flow and the message whose Flow was submitted.
 	FlowResponse InboundMessageEventPayloadFlowResponse `json:"flow_response" api:"nullable"`
 	// Attachments the contact sent, present only on channels that carry them (mms
 	// today) and omitted otherwise. Some inbound MMS routes forward text only: their
@@ -1780,7 +1779,7 @@ type WebhookDelivery struct {
 	// Treat the list as open. New families are added over time, and a handler that
 	// rejects an envelope it does not recognise will break on the next addition rather
 	// than ignore it.
-	EventData             WebhookDeliveryEventDataUnion `json:"event_data"`
+	EventData             WebhookDeliveryEventDataUnion `json:"event_data" api:"nullable"`
 	EventType             string                        `json:"event_type"`
 	HTTPStatusCode        int64                         `json:"http_status_code" api:"nullable"`
 	ProcessingCompletedAt time.Time                     `json:"processing_completed_at" api:"nullable" format:"date-time"`
@@ -2416,8 +2415,16 @@ func (r WebhookListParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookDeleteParams struct {
-	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	MutationRequest MutationRequestParam
 	paramObj
+}
+
+func (r WebhookDeleteParams) MarshalJSON() (data []byte, err error) {
+	return shimjson.Marshal(r.MutationRequest)
+}
+func (r *WebhookDeleteParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 
 type WebhookListEventTypesParams struct {

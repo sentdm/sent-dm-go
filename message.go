@@ -556,9 +556,9 @@ type MessageBody struct {
 	// attachment or a WhatsApp header on the next attempt.
 	CardMedia []MessageMedia `json:"cardMedia" api:"nullable"`
 	Content   string         `json:"content"`
-	// WhatsApp only: what a contact submitted in a Flow, on the inbound message that
-	// carried it; null on every other message. Written once, when the inbound message
-	// is stored, so the outbound rebuilds never meet it.
+	// The answers to a WhatsApp Flow, with the message the contact answered. The
+	// answers are kept as WhatsApp returned them, keyed by the Flow's own field names,
+	// which only the customer who built the Flow knows the meaning of.
 	FlowResponse MessageBodyFlowResponse `json:"flowResponse" api:"nullable"`
 	Footer       string                  `json:"footer" api:"nullable"`
 	Header       string                  `json:"header" api:"nullable"`
@@ -627,11 +627,11 @@ func (r *MessageBodyFlowResponse) UnmarshalJSON(data []byte) error {
 }
 
 type MessageButton struct {
-	// A calendar button's event, which RCS adds to the phone's calendar; null on every
-	// other button.
+	// The event a calendar button adds: title, start and end as ISO 8601 date-times,
+	// and a description.
 	Event MessageButtonEvent `json:"event" api:"nullable"`
-	// A view_location button's place, which RCS opens in the phone's maps app; null on
-	// every other button.
+	// The place a view_location button shows: its coordinates, and the label on the
+	// pin.
 	Location     MessageButtonLocation `json:"location" api:"nullable"`
 	PostbackData string                `json:"postbackData" api:"nullable"`
 	Text         string                `json:"text" api:"nullable"`

@@ -333,8 +333,7 @@ type Template struct {
 	Language string `json:"language"`
 	// Template display name
 	Name string `json:"name"`
-	// List and detail reads can return a newer version awaiting review (PENDING) or
-	// rejected (REJECTED). Null otherwise, including on creation and update.
+	// An edit of a template that is not what the template sends yet.
 	Pending TemplatePending `json:"pending" api:"nullable"`
 	// The template's slug: a stable, URL-safe name a send can use in place of the id
 	// (template.slug on POST /v3/messages). Given at creation from the name and never
@@ -429,15 +428,15 @@ type TemplateBody struct {
 	// on MMS rather than adding to it.
 	Mms TemplateMmsBodyContent `json:"mms" api:"nullable"`
 	// The shared body, used for every channel. One half of the choice described above.
-	MultiChannel TemplateBodyMultiChannel `json:"multiChannel" api:"nullable"`
+	MultiChannel TemplateBodyContent `json:"multiChannel" api:"nullable"`
 	// RCS-specific copy that overrides the chosen strategy for RCS only. The one true
 	// override: optional on top of either strategy, but it cannot be the only body
 	// present. Its length cap is the higher one described on Template.
-	Rcs TemplateBodyRcs `json:"rcs" api:"nullable"`
+	Rcs TemplateBodyContent `json:"rcs" api:"nullable"`
 	// The SMS body. It does not override multiChannel, it replaces it.
-	SMS TemplateBodySMS `json:"sms" api:"nullable"`
+	SMS TemplateBodyContent `json:"sms" api:"nullable"`
 	// The WhatsApp body. It does not override multiChannel, it replaces it.
-	Whatsapp TemplateBodyWhatsapp `json:"whatsapp" api:"nullable"`
+	Whatsapp TemplateBodyContent `json:"whatsapp" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Mms          respjson.Field
@@ -465,80 +464,6 @@ func (r TemplateBody) ToParam() TemplateBodyParam {
 	return param.Override[TemplateBodyParam](json.RawMessage(r.RawJSON()))
 }
 
-// The shared body, used for every channel. One half of the choice described above.
-type TemplateBodyMultiChannel struct {
-	Template string `json:"template" api:"required"`
-	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
-	JSON struct {
-		Template    respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
-	} `json:"-"`
-	TemplateBodyContent
-}
-
-// Returns the unmodified JSON received from the API
-func (r TemplateBodyMultiChannel) RawJSON() string { return r.JSON.raw }
-func (r *TemplateBodyMultiChannel) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// RCS-specific copy that overrides the chosen strategy for RCS only. The one true
-// override: optional on top of either strategy, but it cannot be the only body
-// present. Its length cap is the higher one described on Template.
-type TemplateBodyRcs struct {
-	Template string `json:"template" api:"required"`
-	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
-	JSON struct {
-		Template    respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
-	} `json:"-"`
-	TemplateBodyContent
-}
-
-// Returns the unmodified JSON received from the API
-func (r TemplateBodyRcs) RawJSON() string { return r.JSON.raw }
-func (r *TemplateBodyRcs) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// The SMS body. It does not override multiChannel, it replaces it.
-type TemplateBodySMS struct {
-	Template string `json:"template" api:"required"`
-	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
-	JSON struct {
-		Template    respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
-	} `json:"-"`
-	TemplateBodyContent
-}
-
-// Returns the unmodified JSON received from the API
-func (r TemplateBodySMS) RawJSON() string { return r.JSON.raw }
-func (r *TemplateBodySMS) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// The WhatsApp body. It does not override multiChannel, it replaces it.
-type TemplateBodyWhatsapp struct {
-	Template string `json:"template" api:"required"`
-	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
-	JSON struct {
-		Template    respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
-	} `json:"-"`
-	TemplateBodyContent
-}
-
-// Returns the unmodified JSON received from the API
-func (r TemplateBodyWhatsapp) RawJSON() string { return r.JSON.raw }
-func (r *TemplateBodyWhatsapp) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
 // Body section of a message template.
 //
 // A body picks one of two authoring strategies, and mixing them is refused
@@ -550,16 +475,6 @@ func (r *TemplateBodyWhatsapp) UnmarshalJSON(data []byte) error {
 // channel. rcs is the one true override: it may accompany either strategy to vary
 // the copy, but cannot stand alone.
 type TemplateBodyParam struct {
-	// The shared body, used for every channel. One half of the choice described above.
-	MultiChannel TemplateBodyMultiChannelParam `json:"multiChannel,omitzero"`
-	// RCS-specific copy that overrides the chosen strategy for RCS only. The one true
-	// override: optional on top of either strategy, but it cannot be the only body
-	// present. Its length cap is the higher one described on Template.
-	Rcs TemplateBodyRcsParam `json:"rcs,omitzero"`
-	// The SMS body. It does not override multiChannel, it replaces it.
-	SMS TemplateBodySMSParam `json:"sms,omitzero"`
-	// The WhatsApp body. It does not override multiChannel, it replaces it.
-	Whatsapp TemplateBodyWhatsappParam `json:"whatsapp,omitzero"`
 	// MMS-specific content — subject, text and attachments.
 	//
 	// Like Rcs, an override that cannot stand on its own: a template still needs a
@@ -568,6 +483,16 @@ type TemplateBodyParam struct {
 	// MMS-specific copy, a subject or attachments. When present it replaces that body
 	// on MMS rather than adding to it.
 	Mms TemplateMmsBodyContentParam `json:"mms,omitzero"`
+	// The shared body, used for every channel. One half of the choice described above.
+	MultiChannel TemplateBodyContentParam `json:"multiChannel,omitzero"`
+	// RCS-specific copy that overrides the chosen strategy for RCS only. The one true
+	// override: optional on top of either strategy, but it cannot be the only body
+	// present. Its length cap is the higher one described on Template.
+	Rcs TemplateBodyContentParam `json:"rcs,omitzero"`
+	// The SMS body. It does not override multiChannel, it replaces it.
+	SMS TemplateBodyContentParam `json:"sms,omitzero"`
+	// The WhatsApp body. It does not override multiChannel, it replaces it.
+	Whatsapp TemplateBodyContentParam `json:"whatsapp,omitzero"`
 	paramObj
 }
 
@@ -577,64 +502,6 @@ func (r TemplateBodyParam) MarshalJSON() (data []byte, err error) {
 }
 func (r *TemplateBodyParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
-}
-
-// The shared body, used for every channel. One half of the choice described above.
-type TemplateBodyMultiChannelParam struct {
-	Template string `json:"template" api:"required"`
-	TemplateBodyContentParam
-}
-
-func (r TemplateBodyMultiChannelParam) MarshalJSON() (data []byte, err error) {
-	type shadow struct {
-		*TemplateBodyMultiChannelParam
-		MarshalJSON bool `json:"-"` // Prevent inheriting [json.Marshaler] from the embedded field
-	}
-	return param.MarshalObject(r, shadow{&r, false})
-}
-
-// RCS-specific copy that overrides the chosen strategy for RCS only. The one true
-// override: optional on top of either strategy, but it cannot be the only body
-// present. Its length cap is the higher one described on Template.
-type TemplateBodyRcsParam struct {
-	Template string `json:"template" api:"required"`
-	TemplateBodyContentParam
-}
-
-func (r TemplateBodyRcsParam) MarshalJSON() (data []byte, err error) {
-	type shadow struct {
-		*TemplateBodyRcsParam
-		MarshalJSON bool `json:"-"` // Prevent inheriting [json.Marshaler] from the embedded field
-	}
-	return param.MarshalObject(r, shadow{&r, false})
-}
-
-// The SMS body. It does not override multiChannel, it replaces it.
-type TemplateBodySMSParam struct {
-	Template string `json:"template" api:"required"`
-	TemplateBodyContentParam
-}
-
-func (r TemplateBodySMSParam) MarshalJSON() (data []byte, err error) {
-	type shadow struct {
-		*TemplateBodySMSParam
-		MarshalJSON bool `json:"-"` // Prevent inheriting [json.Marshaler] from the embedded field
-	}
-	return param.MarshalObject(r, shadow{&r, false})
-}
-
-// The WhatsApp body. It does not override multiChannel, it replaces it.
-type TemplateBodyWhatsappParam struct {
-	Template string `json:"template" api:"required"`
-	TemplateBodyContentParam
-}
-
-func (r TemplateBodyWhatsappParam) MarshalJSON() (data []byte, err error) {
-	type shadow struct {
-		*TemplateBodyWhatsappParam
-		MarshalJSON bool `json:"-"` // Prevent inheriting [json.Marshaler] from the embedded field
-	}
-	return param.MarshalObject(r, shadow{&r, false})
 }
 
 type TemplateBodyContent struct {
@@ -1282,6 +1149,20 @@ func (r *TemplateMediaItemParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// MMS-specific body content.
+//
+// Why MMS needs its own type when the other channels share one: it is the only
+// channel with a subject line and the only one with attachments. Every other
+// channel's body is text and variables, which is exactly what TemplateBodyContent
+// already is. Putting Subject and Media on the shared type instead would give sms,
+// whatsapp and rcs two members none of them can ever use.
+//
+// Derives from TemplateBodyContent so that every existing consumer of a body slot
+// — MessageUtils.ConvertVariableToReadable,
+// TemplateDefinition.GetRequiredVariables,
+// TemplateDefinitionValidator.ApplyBodyContentRules — reads it with no change. The
+// two extra members are what the MMS strategy and the provider request need on
+// top.
 type TemplateMmsBodyContent struct {
 	// Attachments carried by every send on this template, in order. A per-send
 	// media_urls on the request replaces this list rather than adding to it, so a
@@ -1293,13 +1174,11 @@ type TemplateMmsBodyContent struct {
 	// header is authored once and shared across every channel, and carries Meta's
 	// 60-character cap plus its no-newline, no-emoji text rules, none of which
 	// describe an MMS subject.
-	Subject  string `json:"subject" api:"nullable"`
-	Template string `json:"template"`
+	Subject string `json:"subject" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Media       respjson.Field
 		Subject     respjson.Field
-		Template    respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -1321,6 +1200,20 @@ func (r TemplateMmsBodyContent) ToParam() TemplateMmsBodyContentParam {
 	return param.Override[TemplateMmsBodyContentParam](json.RawMessage(r.RawJSON()))
 }
 
+// MMS-specific body content.
+//
+// Why MMS needs its own type when the other channels share one: it is the only
+// channel with a subject line and the only one with attachments. Every other
+// channel's body is text and variables, which is exactly what TemplateBodyContent
+// already is. Putting Subject and Media on the shared type instead would give sms,
+// whatsapp and rcs two members none of them can ever use.
+//
+// Derives from TemplateBodyContent so that every existing consumer of a body slot
+// — MessageUtils.ConvertVariableToReadable,
+// TemplateDefinition.GetRequiredVariables,
+// TemplateDefinitionValidator.ApplyBodyContentRules — reads it with no change. The
+// two extra members are what the MMS strategy and the provider request need on
+// top.
 type TemplateMmsBodyContentParam struct {
 	// Attachments carried by every send on this template, in order. A per-send
 	// media_urls on the request replaces this list rather than adding to it, so a
@@ -1332,8 +1225,7 @@ type TemplateMmsBodyContentParam struct {
 	// header is authored once and shared across every channel, and carries Meta's
 	// 60-character cap plus its no-newline, no-emoji text rules, none of which
 	// describe an MMS subject.
-	Subject  param.Opt[string] `json:"subject,omitzero"`
-	Template param.Opt[string] `json:"template,omitzero"`
+	Subject param.Opt[string] `json:"subject,omitzero"`
 	TemplateBodyContentParam
 }
 
