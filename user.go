@@ -45,7 +45,8 @@ func NewUserService(opts ...option.RequestOption) (r UserService) {
 }
 
 // Retrieves detailed information about a specific user in an organization or
-// profile. Requires developer role or higher.
+// profile. Any account role can read a member. The owner entry in the list uses
+// the account ID and has no membership record here.
 func (r *UserService) Get(ctx context.Context, userID string, query UserGetParams, opts ...option.RequestOption) (res *APIResponseOfUser, err error) {
 	if !param.IsOmitted(query.XProfileID) {
 		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", query.XProfileID.Value)))
@@ -60,9 +61,9 @@ func (r *UserService) Get(ctx context.Context, userID string, query UserGetParam
 	return res, err
 }
 
-// Retrieves all users who have access to the organization or profile identified by
-// the API key, including their roles and status. Shows invited users (pending
-// acceptance) and active users. Requires developer role or higher.
+// Lists users of the selected account, including pending invitations. Any account
+// role can read the list. The first entry represents the owner and uses the
+// account ID. It cannot be managed through the individual user routes.
 func (r *UserService) List(ctx context.Context, query UserListParams, opts ...option.RequestOption) (res *APIResponseOfUsersList, err error) {
 	if !param.IsOmitted(query.XProfileID) {
 		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", query.XProfileID.Value)))
@@ -74,10 +75,10 @@ func (r *UserService) List(ctx context.Context, query UserListParams, opts ...op
 }
 
 // Sends an invitation to a user to join the organization or profile with a
-// specific role. Requires admin role: a signed-in admin, or an API key issued with
-// the admin role. The user will receive an invitation email with a token to
-// accept. Invitation tokens expire after 7 days. Inviting someone whose invitation
-// is still pending sends it again with the role given; an email that is already an
+// specific role. Requires an owner, an admin or an admin API key. A successful
+// response records the invitation; email delivery is asynchronous. Tokens expire
+// after 7 days. Reinviting a pending member replaces the token and updates the
+// role, keeping the original ID and creation time. An email that is already an
 // active member is refused with 409, and their role is changed with PATCH
 // /v3/users/{userId}.
 func (r *UserService) Invite(ctx context.Context, params UserInviteParams, opts ...option.RequestOption) (res *APIResponseOfUser, err error) {
@@ -202,7 +203,8 @@ type UserResponse struct {
 	LastLoginAt time.Time `json:"last_login_at" api:"nullable" format:"date-time"`
 	// User full name
 	Name string `json:"name"`
-	// User role in the organization: admin, billing, developer
+	// Account role: admin, billing, developer or owner. Only the user list includes
+	// the owner.
 	Role string `json:"role"`
 	// User status: active, invited, suspended, rejected
 	Status string `json:"status"`
@@ -263,14 +265,15 @@ type UserListParams struct {
 }
 
 type UserInviteParams struct {
-	// User email address (required)
+	// One email address, up to 254 characters after trimming. No display name,
+	// internal whitespace, controls, commas or semicolons.
 	Email param.Opt[string] `json:"email,omitzero"`
 	// User full name (required)
 	Name param.Opt[string] `json:"name,omitzero"`
-	// User role: admin, billing, or developer (required)
+	// Required: admin, billing or developer. Matched ignoring case.
 	Role param.Opt[string] `json:"role,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -286,8 +289,8 @@ func (r *UserInviteParams) UnmarshalJSON(data []byte) error {
 }
 
 type UserRemoveParams struct {
-	MutationRequest MutationRequestParam
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	MutationRequest MutationRequestParam
 	paramObj
 }
 
@@ -299,10 +302,10 @@ func (r *UserRemoveParams) UnmarshalJSON(data []byte) error {
 }
 
 type UserUpdateRoleParams struct {
-	// User role: admin, billing, or developer (required)
+	// Required: admin, billing or developer. Matched ignoring case.
 	Role param.Opt[string] `json:"role,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

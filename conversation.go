@@ -47,8 +47,8 @@ func NewConversationService(opts ...option.RequestOption) (r ConversationService
 	return
 }
 
-// Retrieves a paginated list of the authenticated customer's messages across all
-// conversations, ordered by created date (most recent first).
+// Lists messages across conversations, newest first. Recent messages can take a
+// moment to appear. Excludes WhatsApp Business app echoes and imported history.
 func (r *ConversationService) List(ctx context.Context, params ConversationListParams, opts ...option.RequestOption) (res *pagination.ConversationsPage[Message], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
@@ -69,14 +69,14 @@ func (r *ConversationService) List(ctx context.Context, params ConversationListP
 	return res, nil
 }
 
-// Retrieves a paginated list of the authenticated customer's messages across all
-// conversations, ordered by created date (most recent first).
+// Lists messages across conversations, newest first. Recent messages can take a
+// moment to appear. Excludes WhatsApp Business app echoes and imported history.
 func (r *ConversationService) ListAutoPaging(ctx context.Context, params ConversationListParams, opts ...option.RequestOption) *pagination.ConversationsPageAutoPager[Message] {
 	return pagination.NewConversationsPageAutoPager(r.List(ctx, params, opts...))
 }
 
-// Retrieves a paginated list of the messages in a single conversation (scoped to
-// the authenticated customer), ordered by created date (most recent first).
+// Lists the authenticated customer's messages in one conversation, newest first.
+// Excludes WhatsApp Business app echoes and imported history.
 func (r *ConversationService) ListMessages(ctx context.Context, id string, params ConversationListMessagesParams, opts ...option.RequestOption) (res *pagination.ConversationsPage[Message], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
@@ -101,8 +101,8 @@ func (r *ConversationService) ListMessages(ctx context.Context, id string, param
 	return res, nil
 }
 
-// Retrieves a paginated list of the messages in a single conversation (scoped to
-// the authenticated customer), ordered by created date (most recent first).
+// Lists the authenticated customer's messages in one conversation, newest first.
+// Excludes WhatsApp Business app echoes and imported history.
 func (r *ConversationService) ListMessagesAutoPaging(ctx context.Context, id string, params ConversationListMessagesParams, opts ...option.RequestOption) *pagination.ConversationsPageAutoPager[Message] {
 	return pagination.NewConversationsPageAutoPager(r.ListMessages(ctx, id, params, opts...))
 }
