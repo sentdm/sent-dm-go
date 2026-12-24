@@ -33,7 +33,7 @@ func TestMessageCancelWithOptionalParams(t *testing.T) {
 		"8ba7b830-9dad-11d1-80b4-00c04fd430c8",
 		sentdm.MessageCancelParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
@@ -66,7 +66,7 @@ func TestMessageResendWithOptionalParams(t *testing.T) {
 		"8ba7b830-9dad-11d1-80b4-00c04fd430c8",
 		sentdm.MessageResendParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
@@ -153,11 +153,12 @@ func TestMessageSendWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.Messages.Send(context.TODO(), sentdm.MessageSendParams{
+		AgentID: param.Null[string](),
 		Channel: []string{"sms", "whatsapp"},
 		Channels: map[string][]sentdm.MessageChannelOptionsParam{
 			"foo": {{
 				Country:  sentdm.String("country"),
-				From:     []string{"string"},
+				From:     []string{`S?oC"5"7pRt9`},
 				Strategy: sentdm.String("strategy"),
 			}},
 		},
@@ -167,7 +168,7 @@ func TestMessageSendWithOptionalParams(t *testing.T) {
 		Subject:     param.Null[string](),
 		Template: sentdm.TemplateRefParam{
 			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
+			Name: sentdm.String("name"),
 			Parameters: map[string]string{
 				"name":     "John Doe",
 				"order_id": "12345",

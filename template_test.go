@@ -30,266 +30,12 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 	_, err := client.Templates.New(context.TODO(), sentdm.TemplateNewParams{
 		AutoCreateForSp: sentdm.Bool(false),
 		Category:        sentdm.String("MARKETING"),
-		CreationSource:  param.Null[string](),
-		Definition: sentdm.TemplateDefinitionParam{
-			Body: sentdm.TemplateBodyParam{
-				Mms: sentdm.TemplateMmsBodyContentParam{
-					TemplateBodyContentParam: sentdm.TemplateBodyContentParam{
-						Template: "template",
-						Type:     sentdm.String("type"),
-						Variables: []sentdm.TemplateVariableParam{{
-							Name: "x",
-							Props: sentdm.TemplateVariablePropsParam{
-								MediaType:    "x",
-								Sample:       "x",
-								URL:          "x",
-								VariableType: "x",
-								Alt:          sentdm.String("alt"),
-								Regex:        sentdm.String("regex"),
-								ShortURL:     sentdm.String("shortUrl"),
-							},
-							Type: "x",
-							ID:   sentdm.Int(0),
-						}},
-					},
-					Media: []sentdm.TemplateMediaItemParam{{
-						MediaType: sentdm.String("mediaType"),
-						URL:       sentdm.String("url"),
-					}},
-					Subject: sentdm.String("subject"),
-				},
-				MultiChannel: sentdm.TemplateBodyContentParam{
-					Template: "Hello {{0:variable}}! Welcome to {{1:variable}}. We are glad to have you on board.",
-					Type:     sentdm.String("text"),
-					Variables: []sentdm.TemplateVariableParam{{
-						Name: "name",
-						Props: sentdm.TemplateVariablePropsParam{
-							MediaType:    "x",
-							Sample:       "John",
-							URL:          "x",
-							VariableType: "text",
-							Alt:          sentdm.String("alt"),
-							Regex:        sentdm.String("regex"),
-							ShortURL:     sentdm.String("shortUrl"),
-						},
-						Type: "variable",
-						ID:   sentdm.Int(0),
-					}, {
-						Name: "company",
-						Props: sentdm.TemplateVariablePropsParam{
-							MediaType:    "x",
-							Sample:       "SentDM",
-							URL:          "x",
-							VariableType: "text",
-							Alt:          sentdm.String("alt"),
-							Regex:        sentdm.String("regex"),
-							ShortURL:     sentdm.String("shortUrl"),
-						},
-						Type: "variable",
-						ID:   sentdm.Int(1),
-					}},
-				},
-				Rcs: sentdm.TemplateBodyContentParam{
-					Template: "template",
-					Type:     sentdm.String("type"),
-					Variables: []sentdm.TemplateVariableParam{{
-						Name: "x",
-						Props: sentdm.TemplateVariablePropsParam{
-							MediaType:    "x",
-							Sample:       "x",
-							URL:          "x",
-							VariableType: "x",
-							Alt:          sentdm.String("alt"),
-							Regex:        sentdm.String("regex"),
-							ShortURL:     sentdm.String("shortUrl"),
-						},
-						Type: "x",
-						ID:   sentdm.Int(0),
-					}},
-				},
-				SMS: sentdm.TemplateBodyContentParam{
-					Template: "template",
-					Type:     sentdm.String("type"),
-					Variables: []sentdm.TemplateVariableParam{{
-						Name: "x",
-						Props: sentdm.TemplateVariablePropsParam{
-							MediaType:    "x",
-							Sample:       "x",
-							URL:          "x",
-							VariableType: "x",
-							Alt:          sentdm.String("alt"),
-							Regex:        sentdm.String("regex"),
-							ShortURL:     sentdm.String("shortUrl"),
-						},
-						Type: "x",
-						ID:   sentdm.Int(0),
-					}},
-				},
-				Whatsapp: sentdm.TemplateBodyContentParam{
-					Template: "template",
-					Type:     sentdm.String("type"),
-					Variables: []sentdm.TemplateVariableParam{{
-						Name: "x",
-						Props: sentdm.TemplateVariablePropsParam{
-							MediaType:    "x",
-							Sample:       "x",
-							URL:          "x",
-							VariableType: "x",
-							Alt:          sentdm.String("alt"),
-							Regex:        sentdm.String("regex"),
-							ShortURL:     sentdm.String("shortUrl"),
-						},
-						Type: "x",
-						ID:   sentdm.Int(0),
-					}},
-				},
-			},
-			AuthenticationConfig: sentdm.AuthenticationConfigParam{
-				AddSecurityRecommendation: sentdm.Bool(true),
-				CodeExpirationMinutes:     sentdm.Int(0),
-			},
-			Buttons: []sentdm.TemplateButtonParam{{
-				Props: sentdm.TemplateButtonPropsParam{
-					ActiveFor:      1,
-					CountryCode:    "x",
-					OfferCode:      "x",
-					PhoneNumber:    "x",
-					QuickReplyType: "x",
-					Text:           "text",
-					URL:            "url",
-					URLType:        "x",
-					Variables: []sentdm.TemplateVariableParam{{
-						Name: "x",
-						Props: sentdm.TemplateVariablePropsParam{
-							MediaType:    "x",
-							Sample:       "x",
-							URL:          "x",
-							VariableType: "x",
-							Alt:          sentdm.String("alt"),
-							Regex:        sentdm.String("regex"),
-							ShortURL:     sentdm.String("shortUrl"),
-						},
-						Type: "x",
-						ID:   sentdm.Int(0),
-					}},
-					AutofillText:  sentdm.String("autofillText"),
-					OtpType:       sentdm.String("otpType"),
-					PackageName:   sentdm.String("packageName"),
-					SignatureHash: sentdm.String("signatureHash"),
-				},
-				Type: "x",
-				ID:   sentdm.Int(0),
-			}},
-			DefinitionVersion: sentdm.String("1.0"),
-			Footer: sentdm.TemplateFooterParam{
-				Template: "template",
-				Type:     sentdm.String("type"),
-				Variables: []sentdm.TemplateVariableParam{{
-					Name: "x",
-					Props: sentdm.TemplateVariablePropsParam{
-						MediaType:    "x",
-						Sample:       "x",
-						URL:          "x",
-						VariableType: "x",
-						Alt:          sentdm.String("alt"),
-						Regex:        sentdm.String("regex"),
-						ShortURL:     sentdm.String("shortUrl"),
-					},
-					Type: "x",
-					ID:   sentdm.Int(0),
-				}},
-			},
-			Header: sentdm.TemplateHeaderParam{
-				Template:   "template",
-				ExampleURL: sentdm.String("example_url"),
-				Location: sentdm.TemplateHeaderLocationParam{
-					Address:   "x",
-					Latitude:  "x",
-					Longitude: "x",
-					Name:      "x",
-				},
-				StaticResource: sentdm.Bool(true),
-				Type:           sentdm.String("type"),
-				Variables: []sentdm.TemplateVariableParam{{
-					Name: "x",
-					Props: sentdm.TemplateVariablePropsParam{
-						MediaType:    "x",
-						Sample:       "x",
-						URL:          "x",
-						VariableType: "x",
-						Alt:          sentdm.String("alt"),
-						Regex:        sentdm.String("regex"),
-						ShortURL:     sentdm.String("shortUrl"),
-					},
-					Type: "x",
-					ID:   sentdm.Int(0),
-				}},
-			},
+		ChannelDefinitions: map[string]any{
+			"foo": map[string]any{},
 		},
-		Language:        sentdm.String("en_US"),
-		Name:            sentdm.String("Welcome Message"),
-		Sandbox:         sentdm.Bool(false),
-		SubmitForReview: sentdm.Bool(false),
-		IdempotencyKey:  sentdm.String("req_abc123_retry1"),
-		XProfileID:      sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
-	})
-	if err != nil {
-		var apierr *sentdm.Error
-		if errors.As(err, &apierr) {
-			t.Log(string(apierr.DumpRequest(true)))
-		}
-		t.Fatalf("err should be nil: %s", err.Error())
-	}
-}
-
-func TestTemplateGetWithOptionalParams(t *testing.T) {
-	t.Skip("Mock server tests are disabled")
-	baseURL := "http://localhost:4010"
-	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
-		baseURL = envURL
-	}
-	if !testutil.CheckTestServer(t, baseURL) {
-		return
-	}
-	client := sentdm.NewClient(
-		option.WithBaseURL(baseURL),
-		option.WithAPIKey("My API Key"),
-	)
-	_, err := client.Templates.Get(
-		context.TODO(),
-		"7ba7b820-9dad-11d1-80b4-00c04fd430c8",
-		sentdm.TemplateGetParams{
-			XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
-		},
-	)
-	if err != nil {
-		var apierr *sentdm.Error
-		if errors.As(err, &apierr) {
-			t.Log(string(apierr.DumpRequest(true)))
-		}
-		t.Fatalf("err should be nil: %s", err.Error())
-	}
-}
-
-func TestTemplateUpdateWithOptionalParams(t *testing.T) {
-	t.Skip("Mock server tests are disabled")
-	baseURL := "http://localhost:4010"
-	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
-		baseURL = envURL
-	}
-	if !testutil.CheckTestServer(t, baseURL) {
-		return
-	}
-	client := sentdm.NewClient(
-		option.WithBaseURL(baseURL),
-		option.WithAPIKey("My API Key"),
-	)
-	_, err := client.Templates.Update(
-		context.TODO(),
-		"7ba7b820-9dad-11d1-80b4-00c04fd430c8",
-		sentdm.TemplateUpdateParams{
-			Category: sentdm.String("MARKETING"),
-			Definition: sentdm.TemplateDefinitionParam{
+		CreationSource: param.Null[string](),
+		Definition: sentdm.TemplateNewParamsDefinitionUnion{
+			OfTemplateDefinition: &sentdm.TemplateDefinitionParam{
 				Body: sentdm.TemplateBodyParam{
 					Mms: sentdm.TemplateMmsBodyContentParam{
 						TemplateBodyContentParam: sentdm.TemplateBodyContentParam{
@@ -317,21 +63,34 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 						Subject: sentdm.String("subject"),
 					},
 					MultiChannel: sentdm.TemplateBodyContentParam{
-						Template: "template",
-						Type:     sentdm.String("type"),
+						Template: "Hello {{0:variable}}! Welcome to {{1:variable}}. We are glad to have you on board.",
+						Type:     sentdm.String("text"),
 						Variables: []sentdm.TemplateVariableParam{{
-							Name: "x",
+							Name: "name",
 							Props: sentdm.TemplateVariablePropsParam{
 								MediaType:    "x",
-								Sample:       "x",
+								Sample:       "John",
 								URL:          "x",
-								VariableType: "x",
+								VariableType: "text",
 								Alt:          sentdm.String("alt"),
 								Regex:        sentdm.String("regex"),
 								ShortURL:     sentdm.String("shortUrl"),
 							},
-							Type: "x",
+							Type: "variable",
 							ID:   sentdm.Int(0),
+						}, {
+							Name: "company",
+							Props: sentdm.TemplateVariablePropsParam{
+								MediaType:    "x",
+								Sample:       "SentDM",
+								URL:          "x",
+								VariableType: "text",
+								Alt:          sentdm.String("alt"),
+								Regex:        sentdm.String("regex"),
+								ShortURL:     sentdm.String("shortUrl"),
+							},
+							Type: "variable",
+							ID:   sentdm.Int(1),
 						}},
 					},
 					Rcs: sentdm.TemplateBodyContentParam{
@@ -425,9 +184,9 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 					Type: "x",
 					ID:   sentdm.Int(0),
 				}},
-				DefinitionVersion: sentdm.String("definitionVersion"),
+				DefinitionVersion: sentdm.String("1.0"),
 				Footer: sentdm.TemplateFooterParam{
-					Template: "template",
+					Template: "P",
 					Type:     sentdm.String("type"),
 					Variables: []sentdm.TemplateVariableParam{{
 						Name: "x",
@@ -471,6 +230,258 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 					}},
 				},
 			},
+		},
+		Language:        sentdm.String("en_US"),
+		Name:            sentdm.String("Welcome Message"),
+		Sandbox:         sentdm.Bool(false),
+		SubmitForReview: sentdm.Bool(false),
+		IdempotencyKey:  sentdm.String("req_abc123_retry1"),
+		XProfileID:      sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
+	})
+	if err != nil {
+		var apierr *sentdm.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestTemplateGetWithOptionalParams(t *testing.T) {
+	t.Skip("Mock server tests are disabled")
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := sentdm.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithAPIKey("My API Key"),
+	)
+	_, err := client.Templates.Get(
+		context.TODO(),
+		"7ba7b820-9dad-11d1-80b4-00c04fd430c8",
+		sentdm.TemplateGetParams{
+			Version:    sentdm.Int(0),
+			XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
+		},
+	)
+	if err != nil {
+		var apierr *sentdm.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestTemplateUpdateWithOptionalParams(t *testing.T) {
+	t.Skip("Mock server tests are disabled")
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := sentdm.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithAPIKey("My API Key"),
+	)
+	_, err := client.Templates.Update(
+		context.TODO(),
+		"7ba7b820-9dad-11d1-80b4-00c04fd430c8",
+		sentdm.TemplateUpdateParams{
+			Category: sentdm.String("MARKETING"),
+			ChannelDefinitions: map[string]any{
+				"foo": map[string]any{},
+			},
+			Definition: sentdm.TemplateUpdateParamsDefinitionUnion{
+				OfTemplateDefinition: &sentdm.TemplateDefinitionParam{
+					Body: sentdm.TemplateBodyParam{
+						Mms: sentdm.TemplateMmsBodyContentParam{
+							TemplateBodyContentParam: sentdm.TemplateBodyContentParam{
+								Template: "template",
+								Type:     sentdm.String("type"),
+								Variables: []sentdm.TemplateVariableParam{{
+									Name: "x",
+									Props: sentdm.TemplateVariablePropsParam{
+										MediaType:    "x",
+										Sample:       "x",
+										URL:          "x",
+										VariableType: "x",
+										Alt:          sentdm.String("alt"),
+										Regex:        sentdm.String("regex"),
+										ShortURL:     sentdm.String("shortUrl"),
+									},
+									Type: "x",
+									ID:   sentdm.Int(0),
+								}},
+							},
+							Media: []sentdm.TemplateMediaItemParam{{
+								MediaType: sentdm.String("mediaType"),
+								URL:       sentdm.String("url"),
+							}},
+							Subject: sentdm.String("subject"),
+						},
+						MultiChannel: sentdm.TemplateBodyContentParam{
+							Template: "template",
+							Type:     sentdm.String("type"),
+							Variables: []sentdm.TemplateVariableParam{{
+								Name: "x",
+								Props: sentdm.TemplateVariablePropsParam{
+									MediaType:    "x",
+									Sample:       "x",
+									URL:          "x",
+									VariableType: "x",
+									Alt:          sentdm.String("alt"),
+									Regex:        sentdm.String("regex"),
+									ShortURL:     sentdm.String("shortUrl"),
+								},
+								Type: "x",
+								ID:   sentdm.Int(0),
+							}},
+						},
+						Rcs: sentdm.TemplateBodyContentParam{
+							Template: "template",
+							Type:     sentdm.String("type"),
+							Variables: []sentdm.TemplateVariableParam{{
+								Name: "x",
+								Props: sentdm.TemplateVariablePropsParam{
+									MediaType:    "x",
+									Sample:       "x",
+									URL:          "x",
+									VariableType: "x",
+									Alt:          sentdm.String("alt"),
+									Regex:        sentdm.String("regex"),
+									ShortURL:     sentdm.String("shortUrl"),
+								},
+								Type: "x",
+								ID:   sentdm.Int(0),
+							}},
+						},
+						SMS: sentdm.TemplateBodyContentParam{
+							Template: "template",
+							Type:     sentdm.String("type"),
+							Variables: []sentdm.TemplateVariableParam{{
+								Name: "x",
+								Props: sentdm.TemplateVariablePropsParam{
+									MediaType:    "x",
+									Sample:       "x",
+									URL:          "x",
+									VariableType: "x",
+									Alt:          sentdm.String("alt"),
+									Regex:        sentdm.String("regex"),
+									ShortURL:     sentdm.String("shortUrl"),
+								},
+								Type: "x",
+								ID:   sentdm.Int(0),
+							}},
+						},
+						Whatsapp: sentdm.TemplateBodyContentParam{
+							Template: "template",
+							Type:     sentdm.String("type"),
+							Variables: []sentdm.TemplateVariableParam{{
+								Name: "x",
+								Props: sentdm.TemplateVariablePropsParam{
+									MediaType:    "x",
+									Sample:       "x",
+									URL:          "x",
+									VariableType: "x",
+									Alt:          sentdm.String("alt"),
+									Regex:        sentdm.String("regex"),
+									ShortURL:     sentdm.String("shortUrl"),
+								},
+								Type: "x",
+								ID:   sentdm.Int(0),
+							}},
+						},
+					},
+					AuthenticationConfig: sentdm.AuthenticationConfigParam{
+						AddSecurityRecommendation: sentdm.Bool(true),
+						CodeExpirationMinutes:     sentdm.Int(0),
+					},
+					Buttons: []sentdm.TemplateButtonParam{{
+						Props: sentdm.TemplateButtonPropsParam{
+							ActiveFor:      1,
+							CountryCode:    "x",
+							OfferCode:      "x",
+							PhoneNumber:    "x",
+							QuickReplyType: "x",
+							Text:           "text",
+							URL:            "url",
+							URLType:        "x",
+							Variables: []sentdm.TemplateVariableParam{{
+								Name: "x",
+								Props: sentdm.TemplateVariablePropsParam{
+									MediaType:    "x",
+									Sample:       "x",
+									URL:          "x",
+									VariableType: "x",
+									Alt:          sentdm.String("alt"),
+									Regex:        sentdm.String("regex"),
+									ShortURL:     sentdm.String("shortUrl"),
+								},
+								Type: "x",
+								ID:   sentdm.Int(0),
+							}},
+							AutofillText:  sentdm.String("autofillText"),
+							OtpType:       sentdm.String("otpType"),
+							PackageName:   sentdm.String("packageName"),
+							SignatureHash: sentdm.String("signatureHash"),
+						},
+						Type: "x",
+						ID:   sentdm.Int(0),
+					}},
+					DefinitionVersion: sentdm.String("definitionVersion"),
+					Footer: sentdm.TemplateFooterParam{
+						Template: "P",
+						Type:     sentdm.String("type"),
+						Variables: []sentdm.TemplateVariableParam{{
+							Name: "x",
+							Props: sentdm.TemplateVariablePropsParam{
+								MediaType:    "x",
+								Sample:       "x",
+								URL:          "x",
+								VariableType: "x",
+								Alt:          sentdm.String("alt"),
+								Regex:        sentdm.String("regex"),
+								ShortURL:     sentdm.String("shortUrl"),
+							},
+							Type: "x",
+							ID:   sentdm.Int(0),
+						}},
+					},
+					Header: sentdm.TemplateHeaderParam{
+						Template:   "template",
+						ExampleURL: sentdm.String("example_url"),
+						Location: sentdm.TemplateHeaderLocationParam{
+							Address:   "x",
+							Latitude:  "x",
+							Longitude: "x",
+							Name:      "x",
+						},
+						StaticResource: sentdm.Bool(true),
+						Type:           sentdm.String("type"),
+						Variables: []sentdm.TemplateVariableParam{{
+							Name: "x",
+							Props: sentdm.TemplateVariablePropsParam{
+								MediaType:    "x",
+								Sample:       "x",
+								URL:          "x",
+								VariableType: "x",
+								Alt:          sentdm.String("alt"),
+								Regex:        sentdm.String("regex"),
+								ShortURL:     sentdm.String("shortUrl"),
+							},
+							Type: "x",
+							ID:   sentdm.Int(0),
+						}},
+					},
+				},
+			},
 			Language:        param.Null[string](),
 			Name:            sentdm.String("Updated Welcome Message"),
 			Sandbox:         sentdm.Bool(false),
@@ -504,8 +515,8 @@ func TestTemplateListWithOptionalParams(t *testing.T) {
 	_, err := client.Templates.List(context.TODO(), sentdm.TemplateListParams{
 		Category:            sentdm.String("category"),
 		IsWelcomePlayground: sentdm.Bool(true),
-		Page:                sentdm.Int(0),
-		PageSize:            sentdm.Int(0),
+		Page:                sentdm.Int(1),
+		PageSize:            sentdm.Int(1),
 		Search:              sentdm.String("search"),
 		Status:              sentdm.String("status"),
 		XProfileID:          sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
