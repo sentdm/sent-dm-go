@@ -28,22 +28,22 @@ func TestChannelSMSTenDlcAddCampaignWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Channels.SMS.TenDlc.AddCampaign(context.TODO(), sentdm.ChannelSMSTenDlcAddCampaignParams{
 		Description:            "Appointment reminders for patients who opted in when booking.",
-		HelpKeywords:           "help_keywords",
-		HelpMessage:            "xxxxxxxxxxxxxxxxxxxx",
+		HelpKeywords:           "HELP",
+		HelpMessage:            "Example Clinic: Call +12125550100 for help. Reply STOP to opt out.",
 		MessageFlow:            "Patients opt in on the booking form by checking a consent box.",
-		OptInKeywords:          "opt_in_keywords",
-		OptInMessage:           "xxxxxxxxxxxxxxxxxxxx",
-		OptOutKeywords:         "opt_out_keywords",
-		OptOutMessage:          "xxxxxxxxxxxxxxxxxxxx",
-		PrivacyPolicyLink:      "privacy_policy_link",
-		TermsAndConditionsLink: "terms_and_conditions_link",
+		OptInKeywords:          "START",
+		OptInMessage:           "Example Clinic: You are subscribed to reminders. Reply STOP to opt out.",
+		OptOutKeywords:         "STOP",
+		OptOutMessage:          "Example Clinic: You have unsubscribed from reminders.",
+		PrivacyPolicyLink:      "https://example.com/privacy",
+		TermsAndConditionsLink: "https://example.com/terms",
 		UseCases: []sentdm.TenDlcCampaignUseCaseParam{{
 			SampleMessages: []any{"Reminder: your appointment is tomorrow at 10:00. Reply STOP to opt out."},
 			UseCase:        sentdm.TenDlcCampaignUseCaseUseCaseAccountNotification,
 		}},
-		Volume:         "volume",
+		Volume:         "1000",
 		IdempotencyKey: "req_abc123_retry1",
-		Sandbox:        sentdm.Bool(false),
+		Sandbox:        sentdm.Bool(true),
 		XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 	})
 	if err != nil {
@@ -106,7 +106,7 @@ func TestChannelSMSTenDlcUpdateCampaignWithOptionalParams(t *testing.T) {
 			OptOutKeywords:         sentdm.String("opt_out_keywords"),
 			OptOutMessage:          sentdm.String("xxxxxxxxxxxxxxxxxxxx"),
 			PrivacyPolicyLink:      sentdm.String("privacy_policy_link"),
-			Sandbox:                sentdm.Bool(false),
+			Sandbox:                sentdm.Bool(true),
 			TermsAndConditionsLink: sentdm.String("terms_and_conditions_link"),
 			UseCases: []sentdm.TenDlcCampaignUseCaseParam{{
 				SampleMessages: []any{map[string]any{}},
