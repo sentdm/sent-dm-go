@@ -101,7 +101,7 @@ func TestChannelMarketUpdateWithOptionalParams(t *testing.T) {
 					Volume: sentdm.String("volume"),
 				},
 			},
-			Sandbox:        sentdm.Bool(false),
+			Sandbox:        sentdm.Bool(true),
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 		},

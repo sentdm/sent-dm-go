@@ -43,7 +43,7 @@ func TestChannelSMSTenDlcAddCampaignWithOptionalParams(t *testing.T) {
 		}},
 		Volume:         "volume",
 		IdempotencyKey: "req_abc123_retry1",
-		Sandbox:        sentdm.Bool(false),
+		Sandbox:        sentdm.Bool(true),
 		XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 	})
 	if err != nil {
@@ -106,7 +106,7 @@ func TestChannelSMSTenDlcUpdateCampaignWithOptionalParams(t *testing.T) {
 			OptOutKeywords:         sentdm.String("opt_out_keywords"),
 			OptOutMessage:          sentdm.String("xxxxxxxxxxxxxxxxxxxx"),
 			PrivacyPolicyLink:      sentdm.String("privacy_policy_link"),
-			Sandbox:                sentdm.Bool(false),
+			Sandbox:                sentdm.Bool(true),
 			TermsAndConditionsLink: sentdm.String("terms_and_conditions_link"),
 			UseCases: []sentdm.TenDlcCampaignUseCaseParam{{
 				SampleMessages: []any{map[string]any{}},

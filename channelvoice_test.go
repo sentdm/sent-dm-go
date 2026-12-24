@@ -11,7 +11,6 @@ import (
 	"github.com/sentdm/sent-dm-go"
 	"github.com/sentdm/sent-dm-go/internal/testutil"
 	"github.com/sentdm/sent-dm-go/option"
-	"github.com/sentdm/sent-dm-go/packages/param"
 )
 
 func TestChannelVoiceNewWithOptionalParams(t *testing.T) {
@@ -28,14 +27,13 @@ func TestChannelVoiceNewWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.Channels.Voice.New(context.TODO(), sentdm.ChannelVoiceNewParams{
-		AgentID:            param.Null[string](),
-		AreaCode:           param.Null[string](),
-		CallbackURL:        sentdm.String("https://example.com/voice"),
-		DefaultForAppCalls: sentdm.Bool(false),
-		Number:             sentdm.String("+12125550100"),
-		Sandbox:            sentdm.Bool(false),
-		IdempotencyKey:     sentdm.String("req_abc123_retry1"),
-		XProfileID:         sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
+		Body: sentdm.ChannelVoiceNewParamsBody{
+			MutationRequestParam: sentdm.MutationRequestParam{
+				Sandbox: sentdm.Bool(true),
+			},
+		},
+		IdempotencyKey: sentdm.String("req_abc123_retry1"),
+		XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 	})
 	if err != nil {
 		var apierr *sentdm.Error
@@ -153,7 +151,7 @@ func TestChannelVoiceRotateSecretWithOptionalParams(t *testing.T) {
 		"+12125550100",
 		sentdm.ChannelVoiceRotateSecretParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
@@ -186,7 +184,7 @@ func TestChannelVoiceTestWithOptionalParams(t *testing.T) {
 		"+12025550123",
 		sentdm.ChannelVoiceTestParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
