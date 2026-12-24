@@ -95,7 +95,7 @@ func TestVoiceCallHangupWithOptionalParams(t *testing.T) {
 		"call_9f2ab000-0000-4000-8000-000000000001",
 		sentdm.VoiceCallHangupParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),

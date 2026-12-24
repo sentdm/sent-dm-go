@@ -39,16 +39,9 @@ func TestUserAgentHeader(t *testing.T) {
 		}),
 	)
 	_, _ = client.Messages.Send(context.Background(), sentdm.MessageSendParams{
-		Channel: []string{"sms"},
-		Template: sentdm.TemplateRefParam{
-			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
-			Parameters: map[string]string{
-				"name":     "John Doe",
-				"order_id": "12345",
-			},
+		Body: sentdm.MessageSendParamsBody{
+			MutationRequestParam: sentdm.MutationRequestParam{},
 		},
-		To: []string{"+14155551234"},
 	})
 	if userAgent != fmt.Sprintf("Sent/Go %s", internal.PackageVersion) {
 		t.Errorf("Expected User-Agent to be correct, but got: %#v", userAgent)
@@ -74,16 +67,9 @@ func TestRetryAfter(t *testing.T) {
 		}),
 	)
 	_, err := client.Messages.Send(context.Background(), sentdm.MessageSendParams{
-		Channel: []string{"sms"},
-		Template: sentdm.TemplateRefParam{
-			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
-			Parameters: map[string]string{
-				"name":     "John Doe",
-				"order_id": "12345",
-			},
+		Body: sentdm.MessageSendParamsBody{
+			MutationRequestParam: sentdm.MutationRequestParam{},
 		},
-		To: []string{"+14155551234"},
 	})
 	if err == nil {
 		t.Error("Expected there to be a cancel error")
@@ -120,16 +106,9 @@ func TestDeleteRetryCountHeader(t *testing.T) {
 		option.WithHeaderDel("X-Stainless-Retry-Count"),
 	)
 	_, err := client.Messages.Send(context.Background(), sentdm.MessageSendParams{
-		Channel: []string{"sms"},
-		Template: sentdm.TemplateRefParam{
-			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
-			Parameters: map[string]string{
-				"name":     "John Doe",
-				"order_id": "12345",
-			},
+		Body: sentdm.MessageSendParamsBody{
+			MutationRequestParam: sentdm.MutationRequestParam{},
 		},
-		To: []string{"+14155551234"},
 	})
 	if err == nil {
 		t.Error("Expected there to be a cancel error")
@@ -161,16 +140,9 @@ func TestOverwriteRetryCountHeader(t *testing.T) {
 		option.WithHeader("X-Stainless-Retry-Count", "42"),
 	)
 	_, err := client.Messages.Send(context.Background(), sentdm.MessageSendParams{
-		Channel: []string{"sms"},
-		Template: sentdm.TemplateRefParam{
-			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
-			Parameters: map[string]string{
-				"name":     "John Doe",
-				"order_id": "12345",
-			},
+		Body: sentdm.MessageSendParamsBody{
+			MutationRequestParam: sentdm.MutationRequestParam{},
 		},
-		To: []string{"+14155551234"},
 	})
 	if err == nil {
 		t.Error("Expected there to be a cancel error")
@@ -201,16 +173,9 @@ func TestRetryAfterMs(t *testing.T) {
 		}),
 	)
 	_, err := client.Messages.Send(context.Background(), sentdm.MessageSendParams{
-		Channel: []string{"sms"},
-		Template: sentdm.TemplateRefParam{
-			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
-			Parameters: map[string]string{
-				"name":     "John Doe",
-				"order_id": "12345",
-			},
+		Body: sentdm.MessageSendParamsBody{
+			MutationRequestParam: sentdm.MutationRequestParam{},
 		},
-		To: []string{"+14155551234"},
 	})
 	if err == nil {
 		t.Error("Expected there to be a cancel error")
@@ -235,16 +200,9 @@ func TestContextCancel(t *testing.T) {
 	cancelCtx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, err := client.Messages.Send(cancelCtx, sentdm.MessageSendParams{
-		Channel: []string{"sms"},
-		Template: sentdm.TemplateRefParam{
-			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
-			Parameters: map[string]string{
-				"name":     "John Doe",
-				"order_id": "12345",
-			},
+		Body: sentdm.MessageSendParamsBody{
+			MutationRequestParam: sentdm.MutationRequestParam{},
 		},
-		To: []string{"+14155551234"},
 	})
 	if err == nil {
 		t.Error("Expected there to be a cancel error")
@@ -266,16 +224,9 @@ func TestContextCancelDelay(t *testing.T) {
 	cancelCtx, cancel := context.WithTimeout(context.Background(), 2*time.Millisecond)
 	defer cancel()
 	_, err := client.Messages.Send(cancelCtx, sentdm.MessageSendParams{
-		Channel: []string{"sms"},
-		Template: sentdm.TemplateRefParam{
-			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-			Name: sentdm.String("order_confirmation"),
-			Parameters: map[string]string{
-				"name":     "John Doe",
-				"order_id": "12345",
-			},
+		Body: sentdm.MessageSendParamsBody{
+			MutationRequestParam: sentdm.MutationRequestParam{},
 		},
-		To: []string{"+14155551234"},
 	})
 	if err == nil {
 		t.Error("expected there to be a cancel error")
@@ -303,16 +254,9 @@ func TestContextDeadline(t *testing.T) {
 			}),
 		)
 		_, err := client.Messages.Send(deadlineCtx, sentdm.MessageSendParams{
-			Channel: []string{"sms"},
-			Template: sentdm.TemplateRefParam{
-				ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
-				Name: sentdm.String("order_confirmation"),
-				Parameters: map[string]string{
-					"name":     "John Doe",
-					"order_id": "12345",
-				},
+			Body: sentdm.MessageSendParamsBody{
+				MutationRequestParam: sentdm.MutationRequestParam{},
 			},
-			To: []string{"+14155551234"},
 		})
 		if err == nil {
 			t.Error("expected there to be a deadline error")

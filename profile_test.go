@@ -268,7 +268,7 @@ func TestProfileDeleteWithOptionalParams(t *testing.T) {
 		"770e8400-e29b-41d4-a716-446655440002",
 		sentdm.ProfileDeleteParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 		},

@@ -1211,11 +1211,44 @@ func (r TemplateMmsBodyContentParam) MarshalJSON() (data []byte, err error) {
 	return param.MarshalObject(r, shadow{&r, false})
 }
 
-// SDK-style template reference: resolve by id, by slug or by name (exactly one),
-// with optional parameters.
-type TemplateRefParam struct {
-	// Template ID (mutually exclusive with slug and name)
-	ID param.Opt[string] `json:"id,omitzero" format:"uuid"`
+func TemplateRefParamOfTemplateRefObject(id string) TemplateRefUnionParam {
+	var variant TemplateRefObjectParam
+	variant.ID = id
+	return TemplateRefUnionParam{OfTemplateRefObject: &variant}
+}
+
+func TemplateRefParamOfTemplateRefObject2(slug string) TemplateRefUnionParam {
+	var variant TemplateRefObject2Param
+	variant.Slug = slug
+	return TemplateRefUnionParam{OfTemplateRefObject2: &variant}
+}
+
+func TemplateRefParamOfTemplateRefObject3(name string) TemplateRefUnionParam {
+	var variant TemplateRefObject3Param
+	variant.Name = name
+	return TemplateRefUnionParam{OfTemplateRefObject3: &variant}
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type TemplateRefUnionParam struct {
+	OfTemplateRefObject  *TemplateRefObjectParam  `json:",omitzero,inline"`
+	OfTemplateRefObject2 *TemplateRefObject2Param `json:",omitzero,inline"`
+	OfTemplateRefObject3 *TemplateRefObject3Param `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u TemplateRefUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfTemplateRefObject, u.OfTemplateRefObject2, u.OfTemplateRefObject3)
+}
+func (u *TemplateRefUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// The property ID is required.
+type TemplateRefObjectParam struct {
+	ID string `json:"id" api:"required"`
 	// Template name (mutually exclusive with id and slug)
 	Name param.Opt[string] `json:"name,omitzero"`
 	// Template slug (mutually exclusive with id and name): the stable name every
@@ -1240,11 +1273,79 @@ type TemplateRefParam struct {
 	paramObj
 }
 
-func (r TemplateRefParam) MarshalJSON() (data []byte, err error) {
-	type shadow TemplateRefParam
+func (r TemplateRefObjectParam) MarshalJSON() (data []byte, err error) {
+	type shadow TemplateRefObjectParam
 	return param.MarshalObject(r, (*shadow)(&r))
 }
-func (r *TemplateRefParam) UnmarshalJSON(data []byte) error {
+func (r *TemplateRefObjectParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The property Slug is required.
+type TemplateRefObject2Param struct {
+	Slug string `json:"slug" api:"required"`
+	// Template ID (mutually exclusive with slug and name)
+	ID param.Opt[string] `json:"id,omitzero" format:"uuid"`
+	// Template name (mutually exclusive with id and slug)
+	Name param.Opt[string] `json:"name,omitzero"`
+	// Template variable parameters for personalization, keyed by variable name.
+	//
+	// Every variable the template declares is required; GET /v3/templates/{id} lists
+	// them. Supplying a key the template does not declare is ignored.
+	//
+	// Media headers. A template whose header is an image (designed in WhatsApp Manager
+	// and imported into Sent) declares a reserved header_image key. Its value is a
+	// publicly reachable https URL that Meta fetches at send time — Sent does not host
+	// the asset, and the sample approved with the template is not reused. The key is
+	// derived from the header's media type, so header_video and header_document follow
+	// the same shape when those formats ship.
+	//
+	// "parameters": { "header_image": "https://cdn.example.com/banner.jpg", "name":
+	// "John Doe" }
+	Parameters map[string]string `json:"parameters,omitzero"`
+	paramObj
+}
+
+func (r TemplateRefObject2Param) MarshalJSON() (data []byte, err error) {
+	type shadow TemplateRefObject2Param
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *TemplateRefObject2Param) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The property Name is required.
+type TemplateRefObject3Param struct {
+	Name string `json:"name" api:"required"`
+	// Template ID (mutually exclusive with slug and name)
+	ID param.Opt[string] `json:"id,omitzero" format:"uuid"`
+	// Template slug (mutually exclusive with id and name): the stable name every
+	// template on this account carries (GET /v3/templates lists them). Compared
+	// case-insensitively.
+	Slug param.Opt[string] `json:"slug,omitzero"`
+	// Template variable parameters for personalization, keyed by variable name.
+	//
+	// Every variable the template declares is required; GET /v3/templates/{id} lists
+	// them. Supplying a key the template does not declare is ignored.
+	//
+	// Media headers. A template whose header is an image (designed in WhatsApp Manager
+	// and imported into Sent) declares a reserved header_image key. Its value is a
+	// publicly reachable https URL that Meta fetches at send time — Sent does not host
+	// the asset, and the sample approved with the template is not reused. The key is
+	// derived from the header's media type, so header_video and header_document follow
+	// the same shape when those formats ship.
+	//
+	// "parameters": { "header_image": "https://cdn.example.com/banner.jpg", "name":
+	// "John Doe" }
+	Parameters map[string]string `json:"parameters,omitzero"`
+	paramObj
+}
+
+func (r TemplateRefObject3Param) MarshalJSON() (data []byte, err error) {
+	type shadow TemplateRefObject3Param
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *TemplateRefObject3Param) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
