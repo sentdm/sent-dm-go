@@ -179,9 +179,15 @@ func NewChannelSMSService(opts ...option.RequestOption) (r ChannelSMSService) {
 // sender type in a country you already send in is fine** — `US TOLL_FREE`
 // alongside `US TEN_DLC` is the ordinary case. Two of the same type is not.
 //
-// One exception: while a market's sender type is still unassigned, adding any type
-// to that country is `409`, because the market you have may be about to become the
-// one you asked for.
+// An unassigned market normally blocks a second request in that country with
+// `409`. US `TEN_DLC` can take over an unassigned US market. Supplying an
+// inherited identity can return `400`. Otherwise this call opens the market in its
+// place as for a customer with no US market. Only when the brand is already
+// submitted for review and no campaign is held or inherited is the market recorded
+// as `TEN_DLC` and answered `409` instead, naming the routes that complete it —
+// `PATCH /v3/channels/sms/US/TEN_DLC` for the brand and
+// `POST /v3/channels/sms/US/TEN_DLC/campaigns` for the campaign; a campaign in the
+// request is not read then.
 //
 // Returns **the market**, in the shape `GET` and `PATCH` on
 // `/v3/channels/sms/{country}/{type}` use — so what this answers can be read back
@@ -206,8 +212,8 @@ func (r *ChannelSMSService) New(ctx context.Context, params ChannelSMSNewParams,
 }
 
 // The compliance values a market registers with. `brand` and `campaign` apply to
-// US `TEN_DLC`; other markets fill this map with the document keys their own
-// requirements name.
+// US `TEN_DLC`; other markets use keys from their own requirements for answers.
+// Upload files separately.
 type MarketComplianceParam struct {
 	// Business identity. The identity the registration is filed against. Omit to have
 	// none; { "inherit": true } to register under your organization's.
@@ -359,12 +365,12 @@ type MarketComplianceCampaignParam struct {
 	// Terms and conditions URL. TCR termsAndConditionsLink. Required when
 	// `compliance.campaign.inherit != true`.
 	TermsAndConditionsLink param.Opt[string] `json:"terms_and_conditions_link,omitzero" format:"url"`
-	// Expected monthly volume. Required whenever the campaign's fields are written. A
-	// whole number of messages, e.g. 1000 or 10000. Decides how the campaign registers
-	// and which fee tier applies: below the low-volume threshold it registers as
-	// LOW_VOLUME with sub-use-cases, above it as a single use case or MIXED. Omitting
-	// it registers the campaign at the higher-fee standard tier. Required when
-	// `compliance.campaign.inherit != true`, whenever its block is written.
+	// Expected monthly volume. Required when submitting a campaign. Omit on a partial
+	// update to keep the stored value. A whole number of messages, e.g. 1000 or 10000.
+	// Decides how the campaign registers and which fee tier applies: below the
+	// low-volume threshold it registers as LOW_VOLUME with sub-use-cases, above it as
+	// a single use case or MIXED. Required when `compliance.campaign.inherit != true`,
+	// whenever its block is written.
 	Volume param.Opt[string] `json:"volume,omitzero"`
 	// Use cases. What the campaign sends, and an example of each. One to five entries;
 	// how they register is decided by volume, never declared. Required when
@@ -422,6 +428,9 @@ type SMSNumber struct {
 	// where the campaign is not known — a number recorded without one, or one owed on
 	// a campaign inherited from the organization.
 	CampaignID string `json:"campaign_id" api:"nullable" format:"uuid"`
+	// The sender row's UUID, usable in channels.sender_ids; null while the number is
+	// still owed.
+	SenderID string `json:"sender_id" api:"nullable" format:"uuid"`
 	// The number, or null while it is still to be assigned.
 	SenderValue string `json:"sender_value" api:"nullable"`
 	// ACTIVE once the number can send; PROVISIONING while it is still to be assigned;
@@ -431,6 +440,7 @@ type SMSNumber struct {
 	JSON struct {
 		AreaCode    respjson.Field
 		CampaignID  respjson.Field
+		SenderID    respjson.Field
 		SenderValue respjson.Field
 		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
@@ -600,8 +610,12 @@ type ChannelSMSNewParams struct {
 	// ALPHANUMERIC; optional for carrier-assigned types, which are procured
 	// afterwards.
 	SenderValue param.Opt[string] `json:"sender_value,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// ISO 3166-1 alpha-2 country the sender operates in. Required on
+	// `POST /v3/channels/sms`. On `POST /v3/channels/{channel}/{country}/{type}` the
+	// market is the path, and the path's country is used over this one.
+	Country param.Opt[string] `json:"country,omitzero"`
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -638,14 +652,14 @@ type ChannelSMSNewParams struct {
 	//
 	// Only with LOCAL or TEN_DLC, and not together with area_codes. Each area code is
 	// validated against country the same way area_codes is and may appear once, and at
-	// most one entry may leave area_code out. On a LOCAL market you already hold, this
-	// adds the numbers to it. US TEN_DLC numbers are assigned when the campaign is
-	// approved, not at request time. Not available when the profile inherits the
-	// organization's campaign.
+	// most one entry may leave area_code out. For an existing LOCAL market this call
+	// returns 409; add numbers at the market's /numbers route. US TEN_DLC numbers are
+	// assigned when the campaign is approved. Not available when the profile inherits
+	// the organization's campaign. The sum of all quantities must not exceed 49.
 	Numbers []SMSNumberRequestParam `json:"numbers,omitzero"`
 	// The compliance values a market registers with. `brand` and `campaign` apply to
-	// US `TEN_DLC`; other markets fill this map with the document keys their own
-	// requirements name.
+	// US `TEN_DLC`; other markets use keys from their own requirements for answers.
+	// Upload files separately.
 	Compliance MarketComplianceParam `json:"compliance,omitzero"`
 	paramObj
 }

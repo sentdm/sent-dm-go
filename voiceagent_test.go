@@ -37,8 +37,8 @@ func TestVoiceAgentNewWithOptionalParams(t *testing.T) {
 		Greeting: sentdm.String("Thanks for calling Example. How can I help?"),
 		Limits: sentdm.VoiceAgentLimitsSpecParam{
 			AllowedCountries:   []string{"string"},
-			MaxCallSeconds:     sentdm.Int(0),
-			MaxConcurrentCalls: sentdm.Int(0),
+			MaxCallSeconds:     sentdm.Int(60),
+			MaxConcurrentCalls: sentdm.Int(1),
 		},
 		Name:        sentdm.String("Receptionist"),
 		Sandbox:     sentdm.Bool(false),
@@ -50,7 +50,7 @@ func TestVoiceAgentNewWithOptionalParams(t *testing.T) {
 		},
 		Tools: []string{"hangup", "transfer"},
 		Transcripts: sentdm.VoiceAgentTranscriptsSpecParam{
-			RetentionDays: sentdm.Int(0),
+			RetentionDays: sentdm.Int(1),
 			Store:         sentdm.Bool(true),
 		},
 		TransferTargets: []sentdm.VoiceAgentPartySpecParam{{
@@ -126,10 +126,10 @@ func TestVoiceAgentUpdateWithOptionalParams(t *testing.T) {
 			Greeting: sentdm.String("greeting"),
 			Limits: sentdm.VoiceAgentLimitsSpecParam{
 				AllowedCountries:   []string{"string"},
-				MaxCallSeconds:     sentdm.Int(0),
-				MaxConcurrentCalls: sentdm.Int(0),
+				MaxCallSeconds:     sentdm.Int(60),
+				MaxConcurrentCalls: sentdm.Int(1),
 			},
-			Name:        sentdm.String("name"),
+			Name:        sentdm.String("P"),
 			Sandbox:     sentdm.Bool(false),
 			SessionType: sentdm.String("session_type"),
 			Speech: sentdm.VoiceAgentSpeechSpecParam{
@@ -139,7 +139,7 @@ func TestVoiceAgentUpdateWithOptionalParams(t *testing.T) {
 			},
 			Tools: []string{"string"},
 			Transcripts: sentdm.VoiceAgentTranscriptsSpecParam{
-				RetentionDays: sentdm.Int(0),
+				RetentionDays: sentdm.Int(1),
 				Store:         sentdm.Bool(true),
 			},
 			TransferTargets: []sentdm.VoiceAgentPartySpecParam{{
@@ -174,8 +174,8 @@ func TestVoiceAgentListWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.Voice.Agents.List(context.TODO(), sentdm.VoiceAgentListParams{
-		Page:       sentdm.Int(0),
-		PageSize:   sentdm.Int(0),
+		Page:       sentdm.Int(1),
+		PageSize:   sentdm.Int(1),
 		XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 	})
 	if err != nil {
