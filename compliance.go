@@ -62,15 +62,10 @@ func NewComplianceService(opts ...option.RequestOption) (r ComplianceService) {
 //
 // ## Channel
 //
-// `channel` is `sms`, `whatsapp` or `rcs`, and **defaults to `sms`** — so a caller
-// that omits it gets exactly what this endpoint has always returned.
-//
-// `sms` is the only one answered today; the other two are `501` until their
-// requirements are declared. They are refused rather than answered with an empty
-// requirement set, because empty would say the channel demands nothing, and both
-// demand plenty — WhatsApp a business verification and a display name review, RCS
-// a carrier approval. Saying "not yet" is the true answer and the same one
-// `POST /v3/sender-profiles` gives for `channels.whatsapp`.
+// Only `sms` (the default) has published requirements here. Recognized
+// alternatives including `mms`, `whatsapp` and `rcs` return 501. An unknown
+// nonblank country can return 200 with an empty list and `required: false`. That
+// result does not establish market availability.
 //
 // `type` is an SMS sender type, and SMS is the only channel whose senders have
 // one.
@@ -98,7 +93,8 @@ func NewComplianceService(opts ...option.RequestOption) (r ComplianceService) {
 // body is meant to be sent: a null value counts as not supplied, so posting a step
 // verbatim comes back naming every blank you left. `attachments[]` lists files to
 // send as multipart on the channel call, each under the field name given — a file
-// cannot be a JSON value, so documents are never listed in `compliance[]`.
+// cannot be a JSON value, so documents are never listed in the `compliance`
+// object.
 //
 // Every step is a call for whoever holds the key. To set a **sender profile** up
 // instead, send the same requests with the `x-profile-id` header naming it; there
@@ -106,7 +102,7 @@ func NewComplianceService(opts ...option.RequestOption) (r ComplianceService) {
 //
 // ## `requirements[]` — what each value means
 //
-// Each entry names a key for the `compliance` array, its value type, and whether
+// Each entry names a key for the `compliance` object, its value type, and whether
 // it is required. `required_when` marks values needed only in certain cases —
 // evaluate it against your own payload, e.g. `brand.entity_type == PUBLIC_PROFIT`.
 // `options` lists accepted values where the market constrains them, and `label` is
@@ -273,9 +269,8 @@ type ComplianceRequirements struct {
 	Channel string `json:"channel"`
 	// ISO 3166-1 alpha-2 country the requirements apply to.
 	Country string `json:"country"`
-	// Whether this market demands anything before a sender can be registered. When
-	// false, the compliance array may be omitted entirely and the profile is ready
-	// once provisioned.
+	// True when the requirements list is nonempty, even if every entry is optional.
+	// Supply answers in a compliance object keyed by requirement name.
 	Required bool `json:"required"`
 	// Values to supply in compliance. Empty when the market demands nothing. Values
 	// Sent supplies on your behalf are never listed, and neither are ones it derives
@@ -285,18 +280,8 @@ type ComplianceRequirements struct {
 	// alphanumeric sender ids and short codes. Null when the value is
 	// carrier-assigned.
 	SenderIDPattern string `json:"sender_id_pattern" api:"nullable"`
-	// The calls that set this market up, in the order they have to be made, each
-	// carrying a body that can be sent as it stands.
-	//
-	// This is the answer to "what do I actually do". Requirements describes each value
-	// the market wants; this assembles those descriptions into the requests that
-	// supply them, so a caller — or an agent acting for one — copies a body out and
-	// sends it rather than building one from a table.
-	//
-	// The last step is always the channel itself, and it is where the regime's own
-	// values are supplied. The one before it, where there is one, is the brand a
-	// registering market files against — so it is a step of its own and the channel
-	// call refuses until it exists. A market that registers with nobody has one step.
+	// One channel step. Fill in the required values and POST to /v3/channels/sms.
+	// Include brand identity under compliance.brand in the same request when needed.
 	Setup []ComplianceSetupStep `json:"setup"`
 	// Sender type the requirements apply to.
 	//
@@ -326,12 +311,7 @@ func (r *ComplianceRequirements) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// One call to make, with a body that can be sent as it stands.
-//
-// The steps are ordered and the order is load-bearing: a channel that registers
-// with a regime is filed against a brand, so the brand call comes first and the
-// channel call refuses until it has been made. Doing them in order is the whole of
-// setting a market up.
+// A channel setup request with blanks for the caller's answers.
 type ComplianceSetupStep struct {
 	// Files to attach as multipart, when this call takes any. Absent when it does not.
 	Attachments []ComplianceAttachmentTemplate `json:"attachments" api:"nullable"`
@@ -343,7 +323,8 @@ type ComplianceSetupStep struct {
 	// Path to call. Add the x-profile-id header with an organization key to make the
 	// same call for one of your sender profiles — there is no separate path for that.
 	Path string `json:"path"`
-	// What this call sets up: brand or channel.
+	// Always channel. Supply any required brand in compliance.brand on the same
+	// request.
 	Resource string `json:"resource"`
 	// Position in the sequence, from 1. Steps must be performed in this order.
 	Step int64 `json:"step"`
@@ -370,9 +351,8 @@ func (r *ComplianceSetupStep) UnmarshalJSON(data []byte) error {
 }
 
 type ComplianceGetRequirementsParams struct {
-	// Channel the sender is for: sms, whatsapp or rcs. Defaults to sms, which is the
-	// only one answered today — the other two are 501 until their requirements are
-	// declared.
+	// Defaults to sms. Other recognized channels, including mms, whatsapp and rcs,
+	// return 501.
 	Channel param.Opt[string] `query:"channel,omitzero" json:"-"`
 	// ISO 3166-1 alpha-2 country code, e.g. US, XK, IN
 	Country param.Opt[string] `query:"country,omitzero" json:"-"`
