@@ -181,7 +181,14 @@ func NewChannelSMSService(opts ...option.RequestOption) (r ChannelSMSService) {
 //
 // One exception: while a market's sender type is still unassigned, adding any type
 // to that country is `409`, because the market you have may be about to become the
-// one you asked for.
+// one you asked for. A US market added without a type (from the dashboard) is not:
+// asked for US `TEN_DLC`, this call opens the market in its place as for a
+// customer with no US market. Only when the brand is already submitted for review
+// and no campaign is held or inherited is the market recorded as `TEN_DLC` and
+// answered `409` instead, naming the routes that complete it —
+// `PATCH /v3/channels/sms/US/TEN_DLC` for the brand and
+// `POST /v3/channels/sms/US/TEN_DLC/campaigns` for the campaign; a campaign in the
+// request is not read then.
 //
 // Returns **the market**, in the shape `GET` and `PATCH` on
 // `/v3/channels/sms/{country}/{type}` use — so what this answers can be read back
@@ -422,6 +429,9 @@ type SMSNumber struct {
 	// where the campaign is not known — a number recorded without one, or one owed on
 	// a campaign inherited from the organization.
 	CampaignID string `json:"campaign_id" api:"nullable" format:"uuid"`
+	// The sender row's UUID, usable in channels.sender_ids; null while the number is
+	// still owed.
+	SenderID string `json:"sender_id" api:"nullable" format:"uuid"`
 	// The number, or null while it is still to be assigned.
 	SenderValue string `json:"sender_value" api:"nullable"`
 	// ACTIVE once the number can send; PROVISIONING while it is still to be assigned;
@@ -431,6 +441,7 @@ type SMSNumber struct {
 	JSON struct {
 		AreaCode    respjson.Field
 		CampaignID  respjson.Field
+		SenderID    respjson.Field
 		SenderValue respjson.Field
 		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
