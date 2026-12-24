@@ -121,14 +121,11 @@ type Account struct {
 	// List of profiles (populated for organization type, empty for user and profile
 	// types)
 	Profiles []AccountProfile `json:"profiles"`
-	// The SMS sender this account sends from in the United States, in E.164 form. Null
-	// when the account has no US SMS sender.
+	// Configured US SMS sender: a phone number, short code or alphanumeric sender ID.
+	// Null when the account has no US SMS sender.
 	//
-	// The same value as channels.sms.phone_number, published under both names on
-	// purpose: sending_phone_number is what this value is already called on GET
-	// /v3/profiles, so the same key answers the same question whichever of the two
-	// endpoints you ask. Neither name is preferred over the other and neither is
-	// deprecated.
+	// The same value as channels.sms.phone_number. Neither name is preferred over the
+	// other and neither is deprecated.
 	//
 	// The same value, not the same presence: this key is always written, including as
 	// null, whereas channels.sms.phone_number is left out entirely when there is no
@@ -216,14 +213,13 @@ type AccountProfile struct {
 	Icon string `json:"icon" api:"nullable"`
 	// Profile name
 	Name string `json:"name"`
-	// User's role in this profile: admin, billing, developer (inherited from
-	// organization if not explicitly set)
+	// Reserved. The account summary leaves the role null.
 	Role string `json:"role" api:"nullable"`
 	// Profile configuration settings
 	Settings ProfileSettings `json:"settings"`
 	// Profile short name (abbreviation)
 	ShortName string `json:"short_name" api:"nullable"`
-	// Profile setup status: incomplete, pending_review, approved, rejected
+	// Profile setup status: incomplete, processing, pending_review or approved.
 	Status string `json:"status" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -272,7 +268,7 @@ func (r *AccountRcsChannel) UnmarshalJSON(data []byte) error {
 type AccountSMSChannel struct {
 	// Whether SMS is configured for this account
 	Configured bool `json:"configured"`
-	// Sending phone number in E.164 format
+	// Configured SMS number, short code or alphanumeric sender ID. Omitted when unset.
 	PhoneNumber string `json:"phone_number" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {

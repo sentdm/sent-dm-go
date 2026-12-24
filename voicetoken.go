@@ -69,7 +69,8 @@ func NewVoiceTokenService(opts ...option.RequestOption) (r VoiceTokenService) {
 // register. The identity is bound to the given number, or to your default app-call
 // number when omitted, and calls placed by that identity are routed through the
 // bound number. Minting again re-binds the identity, so an identity can move
-// between numbers.
+// between numbers. Live tokens are never stored for replay. A retry can mint a new
+// token. Sandbox responses can be replayed.
 func (r *VoiceTokenService) New(ctx context.Context, params VoiceTokenNewParams, opts ...option.RequestOption) (res *APIResponseOfVoiceToken, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -148,8 +149,8 @@ type VoiceTokenNewParams struct {
 	// Your identifier for the app user, such as an agent or account id. Letters,
 	// digits, hyphens and underscores only, up to 200 characters.
 	Identity param.Opt[string] `json:"identity,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
