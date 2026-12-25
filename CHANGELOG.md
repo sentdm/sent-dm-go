@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.56.0](https://github.com/sentdm/sent-dm-go/compare/v0.55.0...v0.56.0) (2026-12-25)
+
+
+### Features
+
+* **api:** sync OpenAPI spec from production ([c14a24c](https://github.com/sentdm/sent-dm-go/commit/c14a24c3bb23628e761a75bad642a74a0ab80d7e))
+
 ## [0.55.0](https://github.com/sentdm/sent-dm-go/compare/v0.54.0...v0.55.0) (2026-12-25)
 
 
