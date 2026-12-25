@@ -621,51 +621,49 @@ func (r *VoiceSecret) UnmarshalJSON(data []byte) error {
 }
 
 type ChannelVoiceNewParams struct {
-	// Turns phone calls on for a number: one you already hold, or a new one.
-	//
-	// Voice is per number the way SMS is per market: each number you hold can carry
-	// calls on its own, and each has its own callback URL, where Sent asks what to do
-	// with every call on it, or a voice agent that answers calls to it. The first
-	// number you turn voice on for becomes the line app-originated calls are placed
-	// from when a voice token names no number.
-	//
-	// Send number to add calls to a number you already hold, or leave it out to be
-	// given a new US number — optionally in a particular area_code. The two are
-	// alternatives, not a pair.
-	Body           ChannelVoiceNewParamsBody
+	// One of your voice agents (GET /v3/voice/agents), such as
+	// agent_9f2ab000-0000-4000-8000-000000000001, to answer calls to this number. It
+	// wins over callback_url for calls to the number, and both may be sent; calls your
+	// app places from the number still follow your app. Send it instead of
+	// callback_url for a number only an agent answers.
+	AgentID param.Opt[string] `json:"agent_id,omitzero"`
+	// The US area code a new number should be in, as 212. Only for a request that
+	// leaves number out — sending both says two different things about which number to
+	// use, and is refused. Omit it too and the number comes from anywhere in the
+	// country.
+	AreaCode param.Opt[string] `json:"area_code,omitzero"`
+	// Where Sent asks what to do with each call on this number: an absolute HTTP or
+	// HTTPS URL on a public host. A signed question is POSTed here when a call arrives
+	// or a caller presses a key, and the answer decides the call. Every question is
+	// signed with the callback_secret the response returns, the same way your webhooks
+	// are signed. Turning the number on again with a different URL replaces it and
+	// keeps the secret. Required unless agent_id is sent.
+	CallbackURL param.Opt[string] `json:"callback_url,omitzero"`
+	// Make this the line app-originated calls are placed from when a voice token names
+	// no number. Omit it and your first voice number takes that role; a later one
+	// leaves it where it is.
+	DefaultForAppCalls param.Opt[bool] `json:"default_for_app_calls,omitzero"`
+	// One of your phone numbers, in E.164 format. Leave the field out entirely to be
+	// given a new one instead; sending it empty is a refused request rather than a
+	// request for a new number. A new number carries calls only, with no SMS campaign:
+	// to call and text from one number, get it on one of your campaigns with POST
+	// /v3/channels/sms/US/TEN_DLC/numbers first and send it here once it has a
+	// sender_value.
+	Number param.Opt[string] `json:"number,omitzero"`
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
+	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
 }
 
 func (r ChannelVoiceNewParams) MarshalJSON() (data []byte, err error) {
-	return shimjson.Marshal(r.Body)
+	type shadow ChannelVoiceNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
 }
 func (r *ChannelVoiceNewParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
-}
-
-// Turns phone calls on for a number: one you already hold, or a new one.
-//
-// Voice is per number the way SMS is per market: each number you hold can carry
-// calls on its own, and each has its own callback URL, where Sent asks what to do
-// with every call on it, or a voice agent that answers calls to it. The first
-// number you turn voice on for becomes the line app-originated calls are placed
-// from when a voice token names no number.
-//
-// Send number to add calls to a number you already hold, or leave it out to be
-// given a new US number — optionally in a particular area_code. The two are
-// alternatives, not a pair.
-type ChannelVoiceNewParamsBody struct {
-	MutationRequestParam
-}
-
-func (r ChannelVoiceNewParamsBody) MarshalJSON() (data []byte, err error) {
-	type shadow struct {
-		*ChannelVoiceNewParamsBody
-		MarshalJSON bool `json:"-"` // Prevent inheriting [json.Marshaler] from the embedded field
-	}
-	return param.MarshalObject(r, shadow{&r, false})
 }
 
 type ChannelVoiceGetParams struct {

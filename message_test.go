@@ -7,10 +7,12 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/sentdm/sent-dm-go"
 	"github.com/sentdm/sent-dm-go/internal/testutil"
 	"github.com/sentdm/sent-dm-go/option"
+	"github.com/sentdm/sent-dm-go/packages/param"
 )
 
 func TestMessageCancelWithOptionalParams(t *testing.T) {
@@ -151,11 +153,30 @@ func TestMessageSendWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.Messages.Send(context.TODO(), sentdm.MessageSendParams{
-		Body: sentdm.MessageSendParamsBody{
-			MutationRequestParam: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(true),
-			},
+		AgentID: param.Null[string](),
+		Channel: []string{"sms", "whatsapp"},
+		Channels: map[string][]sentdm.MessageChannelOptionsParam{
+			"foo": {{
+				Country:  sentdm.String("country"),
+				From:     []string{`S?oC"5"7pRt9`},
+				Strategy: sentdm.String("strategy"),
+			}},
 		},
+		MediaURLs:   []string{"string"},
+		Sandbox:     sentdm.Bool(false),
+		ScheduledAt: param.Null[time.Time](),
+		Subject:     param.Null[string](),
+		Template: sentdm.TemplateRefParam{
+			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
+			Name: sentdm.String("name"),
+			Parameters: map[string]string{
+				"name":     "John Doe",
+				"order_id": "12345",
+			},
+			Slug: sentdm.String("slug"),
+		},
+		Text:           param.Null[string](),
+		To:             []string{"+14155551234", "+14155555678"},
 		IdempotencyKey: sentdm.String("req_abc123_retry1"),
 		XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 	})

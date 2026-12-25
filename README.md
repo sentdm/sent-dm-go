@@ -28,7 +28,7 @@ Or to pin the version:
 <!-- x-release-please-start-version -->
 
 ```sh
-go get -u 'github.com/sentdm/sent-dm-go@v0.54.0'
+go get -u 'github.com/sentdm/sent-dm-go@v0.55.0'
 ```
 
 <!-- x-release-please-end -->
@@ -57,9 +57,16 @@ func main() {
 		option.WithAPIKey("My API Key"), // defaults to os.LookupEnv("SENT_DM_API_KEY")
 	)
 	messageSendResponse, err := client.Messages.Send(context.TODO(), sentdm.MessageSendParams{
-		Body: sentdm.MessageSendParamsBody{
-			MutationRequestParam: sentdm.MutationRequestParam{},
+		Channel: []string{"sms", "whatsapp"},
+		Template: sentdm.TemplateRefParam{
+			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
+			Name: sentdm.String("order_confirmation"),
+			Parameters: map[string]string{
+				"name":     "John Doe",
+				"order_id": "12345",
+			},
 		},
+		To: []string{"+14155551234", "+14155555678"},
 	})
 	if err != nil {
 		panic(err.Error())
@@ -327,9 +334,16 @@ To handle errors, we recommend that you use the `errors.As` pattern:
 
 ```go
 _, err := client.Messages.Send(context.TODO(), sentdm.MessageSendParams{
-	Body: sentdm.MessageSendParamsBody{
-		MutationRequestParam: sentdm.MutationRequestParam{},
+	Channel: []string{"sms"},
+	Template: sentdm.TemplateRefParam{
+		ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
+		Name: sentdm.String("order_confirmation"),
+		Parameters: map[string]string{
+			"name":     "John Doe",
+			"order_id": "12345",
+		},
 	},
+	To: []string{"+14155551234"},
 })
 if err != nil {
 	var apierr *sentdm.Error
@@ -358,9 +372,16 @@ defer cancel()
 client.Messages.Send(
 	ctx,
 	sentdm.MessageSendParams{
-		Body: sentdm.MessageSendParamsBody{
-			MutationRequestParam: sentdm.MutationRequestParam{},
+		Channel: []string{"sms"},
+		Template: sentdm.TemplateRefParam{
+			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
+			Name: sentdm.String("order_confirmation"),
+			Parameters: map[string]string{
+				"name":     "John Doe",
+				"order_id": "12345",
+			},
 		},
+		To: []string{"+14155551234"},
 	},
 	// This sets the per-retry timeout
 	option.WithRequestTimeout(20*time.Second),
@@ -398,9 +419,16 @@ client := sentdm.NewClient(
 client.Messages.Send(
 	context.TODO(),
 	sentdm.MessageSendParams{
-		Body: sentdm.MessageSendParamsBody{
-			MutationRequestParam: sentdm.MutationRequestParam{},
+		Channel: []string{"sms"},
+		Template: sentdm.TemplateRefParam{
+			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
+			Name: sentdm.String("order_confirmation"),
+			Parameters: map[string]string{
+				"name":     "John Doe",
+				"order_id": "12345",
+			},
 		},
+		To: []string{"+14155551234"},
 	},
 	option.WithMaxRetries(5),
 )
@@ -417,9 +445,16 @@ var response *http.Response
 messageSendResponse, err := client.Messages.Send(
 	context.TODO(),
 	sentdm.MessageSendParams{
-		Body: sentdm.MessageSendParamsBody{
-			MutationRequestParam: sentdm.MutationRequestParam{},
+		Channel: []string{"sms"},
+		Template: sentdm.TemplateRefParam{
+			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
+			Name: sentdm.String("order_confirmation"),
+			Parameters: map[string]string{
+				"name":     "John Doe",
+				"order_id": "12345",
+			},
 		},
+		To: []string{"+14155551234"},
 	},
 	option.WithResponseInto(&response),
 )

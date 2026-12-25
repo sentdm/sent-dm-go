@@ -26,9 +26,16 @@ func TestUsage(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	messageSendResponse, err := client.Messages.Send(context.TODO(), sentdm.MessageSendParams{
-		Body: sentdm.MessageSendParamsBody{
-			MutationRequestParam: sentdm.MutationRequestParam{},
+		Channel: []string{"sms", "whatsapp"},
+		Template: sentdm.TemplateRefParam{
+			ID:   sentdm.String("7ba7b820-9dad-11d1-80b4-00c04fd430c8"),
+			Name: sentdm.String("order_confirmation"),
+			Parameters: map[string]string{
+				"name":     "John Doe",
+				"order_id": "12345",
+			},
 		},
+		To: []string{"+14155551234", "+14155555678"},
 	})
 	if err != nil {
 		t.Fatalf("err should be nil: %s", err.Error())

@@ -72,10 +72,10 @@ func NewChannelSMSTenDlcService(opts ...option.RequestOption) (r ChannelSMSTenDl
 // ## What to send
 //
 // The new campaign's fields, at the top level of the body: use cases, consent
-// narrative, volume, sample messages and keywords, under their keys
-// (`description`, `message_flow`, `use_cases`, `volume`, …). It has to be
-// complete. A rejected field is keyed by its name (`description`). `id` and
-// `inherit` are ignored, so an entry of `campaigns` can be sent as read.
+// narrative, daily volume, sample messages and keywords, under their keys
+// (`description`, `message_flow`, `use_cases`, `volume`, …). Send `volume` as a
+// positive whole number in a string, e.g. `"1000"`. Supply all required fields.
+// Errors name the rejected field. `id` and `inherit` are ignored.
 //
 // The identity is the market's and is not sent here. A market whose identity has
 // no registration yet, or one not yet submitted for review, is `400`.
@@ -93,9 +93,9 @@ func NewChannelSMSTenDlcService(opts ...option.RequestOption) (r ChannelSMSTenDl
 // the market before retrying.
 //
 // To change a campaign, use
-// `PATCH /v3/channels/sms/US/TEN_DLC/campaigns/{campaignId}`;
-// `PATCH /v3/channels/sms/US/TEN_DLC` changes the brand and documents only, and
-// refuses a campaign or numbers (`400`).
+// `PATCH /v3/channels/sms/US/TEN_DLC/campaigns/{campaignId}`.
+// `PATCH /v3/channels/sms/US/TEN_DLC` changes brand fields, answers and documents.
+// It rejects `compliance.campaign` and `numbers` (`400`).
 //
 // Returns **the market**, in the shape `GET /v3/channels/sms/US/TEN_DLC` returns,
 // with `202`.
@@ -280,11 +280,11 @@ type ChannelSMSTenDlcAddCampaignParams struct {
 	// Use cases. What the campaign sends, and an example of each. One to five entries;
 	// how they register is decided by volume, never declared.
 	UseCases []TenDlcCampaignUseCaseParam `json:"use_cases,omitzero" api:"required"`
-	// Expected monthly volume. Required when submitting a campaign. Omit on a partial
-	// update to keep the stored value. A whole number of messages, e.g. 1000 or 10000.
-	// Decides how the campaign registers and which fee tier applies: below the
-	// low-volume threshold it registers as LOW_VOLUME with sub-use-cases, above it as
-	// a single use case or MIXED.
+	// Expected daily volume. Required for a new campaign. Send the expected messages
+	// per day as a positive whole number in a string, e.g. "1000". Omit on a partial
+	// update to keep the stored value. Below 2000 messages per day the campaign
+	// registers as LOW_VOLUME. At or above that threshold the standard tier applies: a
+	// single use case or MIXED. Submission to TCR locks the volume tier.
 	Volume         string `json:"volume" api:"required"`
 	IdempotencyKey string `header:"Idempotency-Key" api:"required" json:"-"`
 	// Set to true to simulate this change. Validation can read live data. Rate limits
@@ -340,11 +340,11 @@ type ChannelSMSTenDlcUpdateCampaignParams struct {
 	Sandbox param.Opt[bool] `json:"sandbox,omitzero"`
 	// Terms and conditions URL. TCR termsAndConditionsLink.
 	TermsAndConditionsLink param.Opt[string] `json:"terms_and_conditions_link,omitzero" format:"url"`
-	// Expected monthly volume. Required when submitting a campaign. Omit on a partial
-	// update to keep the stored value. A whole number of messages, e.g. 1000 or 10000.
-	// Decides how the campaign registers and which fee tier applies: below the
-	// low-volume threshold it registers as LOW_VOLUME with sub-use-cases, above it as
-	// a single use case or MIXED.
+	// Expected daily volume. Required for a new campaign. Send the expected messages
+	// per day as a positive whole number in a string, e.g. "1000". Omit on a partial
+	// update to keep the stored value. Below 2000 messages per day the campaign
+	// registers as LOW_VOLUME. At or above that threshold the standard tier applies: a
+	// single use case or MIXED. Submission to TCR locks the volume tier.
 	Volume         param.Opt[string] `json:"volume,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
