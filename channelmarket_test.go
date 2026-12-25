@@ -28,7 +28,7 @@ func TestChannelMarketGetWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Channels.Markets.Get(
 		context.TODO(),
-		"ten_dlc",
+		"TEN_DLC",
 		sentdm.ChannelMarketGetParams{
 			Channel:    "sms",
 			Country:    "US",
@@ -59,7 +59,7 @@ func TestChannelMarketUpdateWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Channels.Markets.Update(
 		context.TODO(),
-		"ten_dlc",
+		"TEN_DLC",
 		sentdm.ChannelMarketUpdateParams{
 			Channel: "sms",
 			Country: "US",
@@ -101,7 +101,7 @@ func TestChannelMarketUpdateWithOptionalParams(t *testing.T) {
 					Volume: sentdm.String("volume"),
 				},
 			},
-			Sandbox:        sentdm.Bool(false),
+			Sandbox:        sentdm.Bool(true),
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 		},

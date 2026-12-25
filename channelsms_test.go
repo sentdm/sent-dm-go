@@ -68,9 +68,10 @@ func TestChannelSMSNewWithOptionalParams(t *testing.T) {
 				Volume: sentdm.String("volume"),
 			},
 		},
+		Country: sentdm.String("US"),
 		Numbers: []sentdm.SMSNumberRequestParam{{
 			AreaCode: sentdm.String("area_code"),
-			Quantity: sentdm.Int(0),
+			Quantity: sentdm.Int(1),
 		}},
 		Sandbox:        sentdm.Bool(false),
 		SenderValue:    param.Null[string](),
