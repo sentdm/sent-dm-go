@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.55.0](https://github.com/sentdm/sent-dm-go/compare/v0.54.0...v0.55.0) (2026-12-25)
+
+
+### Features
+
+* **api:** messages return scheduled_at and take agent_id, and numbers return sender_id ([614d1a5](https://github.com/sentdm/sent-dm-go/commit/614d1a52b5a3417d7f42bde09168992b619a6520))
+
 ## [0.54.0](https://github.com/sentdm/sent-dm-go/compare/v0.53.0...v0.54.0) (2026-12-11)
 
 
