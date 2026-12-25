@@ -215,12 +215,14 @@ func (r *ChannelSMSService) New(ctx context.Context, params ChannelSMSNewParams,
 // US `TEN_DLC`; other markets use keys from their own requirements for answers.
 // Upload files separately.
 type MarketComplianceParam struct {
-	// Business identity. The identity the registration is filed against. Omit to have
-	// none; { "inherit": true } to register under your organization's.
+	// Business identity. A US 10DLC registration requires a brand. Supply the business
+	// identity or use { "inherit": true } on a profile to inherit the organization's
+	// brand.
 	Brand MarketComplianceBrandParam `json:"brand,omitzero"`
-	// Messaging campaign. What the programme sends and how recipients consented. Omit
-	// to run on your organization's; supplying it takes one of your own. { "inherit":
-	// true } says so outright. Required when `compliance.campaign.inherit != true`.
+	// Messaging campaign. Describe what the campaign sends and how recipients
+	// consented. To inherit the organization's campaign and brand on a profile, send {
+	// "inherit": true } in both objects. Required when
+	// `compliance.campaign.inherit != true`.
 	Campaign MarketComplianceCampaignParam `json:"campaign,omitzero"`
 	paramObj
 }
@@ -233,8 +235,9 @@ func (r *MarketComplianceParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Business identity. The identity the registration is filed against. Omit to have
-// none; { "inherit": true } to register under your organization's.
+// Business identity. A US 10DLC registration requires a brand. Supply the business
+// identity or use { "inherit": true } on a profile to inherit the organization's
+// brand.
 type MarketComplianceBrandParam struct {
 	// Public-facing name. TCR displayName — the name recipients would recognise. Named
 	// for what it holds rather than for TCR's field, which is why it is not
@@ -263,11 +266,8 @@ type MarketComplianceBrandParam struct {
 	// when omitted, which is right for most. Takes the code or the country spelled
 	// out, as `country` does.
 	EinIssuingCountry param.Opt[string] `json:"ein_issuing_country,omitzero" format:"iso3166_alpha2"`
-	// Run on the organization's brand. True to register under the parent
-	// organization's identity rather than one of this profile's own; every field below
-	// is then neither asked for nor accepted. Omitted, the brand is the organization's
-	// unless this block supplies identity fields, which says plainly enough that it
-	// wants one of its own.
+	// Run on the organization's brand. Set to true to use the parent organization's
+	// brand. Omit the other brand fields when inheriting.
 	Inherit param.Opt[bool] `json:"inherit,omitzero"`
 	// Registered legal name. TCR companyName — the name on the incorporation
 	// documents, which is often not the name recipients would recognise. Required when
@@ -319,9 +319,10 @@ func init() {
 	)
 }
 
-// Messaging campaign. What the programme sends and how recipients consented. Omit
-// to run on your organization's; supplying it takes one of your own. { "inherit":
-// true } says so outright. Required when `compliance.campaign.inherit != true`.
+// Messaging campaign. Describe what the campaign sends and how recipients
+// consented. To inherit the organization's campaign and brand on a profile, send {
+// "inherit": true } in both objects. Required when
+// `compliance.campaign.inherit != true`.
 type MarketComplianceCampaignParam struct {
 	// What this programme sends. TCR description: what recipients will get and why, in
 	// a sentence. The only one of these TCR takes verbatim as a description of the
@@ -334,11 +335,8 @@ type MarketComplianceCampaignParam struct {
 	// Help reply. TCR helpMessage. Its presence is what sets subscriberHelp. Required
 	// when `compliance.campaign.inherit != true`.
 	HelpMessage param.Opt[string] `json:"help_message,omitzero"`
-	// Run on the organization's campaign. True to register under the parent
-	// organization's programme rather than one of this profile's own; every field
-	// below is then neither asked for nor accepted. Owning the identity and inheriting
-	// the campaign is refused — a campaign is filed against an identity registration,
-	// and chk_tcr_inheritance forbids that pairing outright.
+	// Run on the organization's campaign. Set to true to use the parent organization's
+	// campaign. Inherit the brand as well and omit the other campaign fields.
 	Inherit param.Opt[bool] `json:"inherit,omitzero"`
 	// Consent narrative. TCR messageFlow: how recipients opt in, in prose. Under 40
 	// characters is refused, and carriers reject vague descriptions — say where opt-in
@@ -365,12 +363,12 @@ type MarketComplianceCampaignParam struct {
 	// Terms and conditions URL. TCR termsAndConditionsLink. Required when
 	// `compliance.campaign.inherit != true`.
 	TermsAndConditionsLink param.Opt[string] `json:"terms_and_conditions_link,omitzero" format:"url"`
-	// Expected monthly volume. Required when submitting a campaign. Omit on a partial
-	// update to keep the stored value. A whole number of messages, e.g. 1000 or 10000.
-	// Decides how the campaign registers and which fee tier applies: below the
-	// low-volume threshold it registers as LOW_VOLUME with sub-use-cases, above it as
-	// a single use case or MIXED. Required when `compliance.campaign.inherit != true`,
-	// whenever its block is written.
+	// Expected daily volume. Required for a new campaign. Send the expected messages
+	// per day as a positive whole number in a string, e.g. "1000". Omit on a partial
+	// update to keep the stored value. Below 2000 messages per day the campaign
+	// registers as LOW_VOLUME. At or above that threshold the standard tier applies: a
+	// single use case or MIXED. Submission to TCR locks the volume tier. Required when
+	// `compliance.campaign.inherit != true`, whenever its block is written.
 	Volume param.Opt[string] `json:"volume,omitzero"`
 	// Use cases. What the campaign sends, and an example of each. One to five entries;
 	// how they register is decided by volume, never declared. Required when
@@ -495,10 +493,8 @@ type SuppliedCampaign map[string]any
 type SuppliedCompliance struct {
 	// The identity this market registers under, with inherit saying whose it is.
 	//
-	// Reported here rather than on the profile because it belongs to the registration
-	// this market files, and only one market files one. It was a top-level block for a
-	// while, which put a per-registration value beside a list of markets and left a
-	// caller to work out which market it belonged to.
+	// Market reads report the brand under the market's compliance. Sender Profile
+	// reads report it under compliance on the profile.
 	//
 	// Absent for a market that registers with nobody — such a market asks for no
 	// identity, so there is none to report. Absent and null mean different things:
@@ -509,17 +505,9 @@ type SuppliedCompliance struct {
 	// own schema rather than by a C# class. A typed pair here would be a second
 	// definition of what a market wants, free to drift from the one that validates.
 	Brand map[string]any `json:"brand" api:"nullable"`
-	// The programme this market registers, with inherit saying whose it is.
-	//
-	// One, not a list. TcrCampaigns permits several and an account built on the admin
-	// side may hold them, but this surface offers one — which is what lets the
-	// market's PATCH be an upsert rather than a collection with an addressable create
-	// behind it. An account holding several is reported as its first and refused on
-	// write, rather than half-edited.
-	//
-	// Carries no id. Nothing addresses a campaign, and an undeclared key would be
-	// refused if the caller sent this object back — which it is meant to be able to
-	// do.
+	// One campaign, retained for existing readers. It has no id. Use
+	// compliance.campaigns for the full list and the ID of the campaign to edit. The
+	// market PATCH rejects compliance.campaign with 400.
 	Campaign map[string]any `json:"campaign" api:"nullable"`
 	// Every campaign this market registers, each with inherit saying whose it is —
 	// oldest first.
@@ -535,10 +523,9 @@ type SuppliedCompliance struct {
 	// carriers have elected it, PENDING_REVIEW until then, ACTION_NEEDED when sent
 	// back for correction, DECLINED when the carriers refused it, INACTIVE once
 	// ended), so a market on several says which is approved; why the market is held up
-	// stays its own reason, which names the campaign concerned. Each entry is the
-	// shape of Campaign plus id, the campaign's own id, so several can be told apart.
-	// Campaign carries no id, because it is sent back to PATCH, which refuses a key it
-	// does not declare; this list is read-only.
+	// stays its own reason, which names the campaign concerned. The list is read-only.
+	// Use an owned campaign's id in PATCH
+	// /v3/channels/sms/US/TEN_DLC/campaigns/{campaignId}.
 	//
 	// Absent for a market that registers with nobody; empty for one that registers and
 	// has no campaign yet.
