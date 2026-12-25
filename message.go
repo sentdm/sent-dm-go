@@ -27,8 +27,9 @@ import (
 // a webhook.
 //
 // **A message needs a sender.** What you can send, where, and at what cost is
-// decided by the markets under **Channels** — so a recipient in a country you hold
-// no sender for is refused here rather than queued.
+// decided by the markets under **Channels**. A `202` can be followed by a routing
+// failure if there is no sender for the destination. Check the individual message
+// status.
 //
 // **A message can be resent.** `POST /v3/messages/{id}/resend` sends a finished
 // message — typically one BLOCKED for insufficient balance — again, as a new
@@ -76,10 +77,9 @@ func NewMessageService(opts ...option.RequestOption) (r MessageService) {
 // **Cancelling is free**, and nothing was charged for the hold in the first place
 // — a scheduled message is only priced and billed at release.
 //
-// **A cancellation fires `message.cancelled`** on your webhook, exactly once,
-// carrying the `scheduled_at` that was called off so a consumer can un-record the
-// send it was expecting. Cancelling the same message again returns this same
-// response and fires no second event. `Idempotency-Key` is honoured.
+// **The `message.cancelled` event** carries the original `scheduled_at`. Repeating
+// the cancellation returns `200` without creating another event. Webhook delivery
+// can retry. `Idempotency-Key` is honoured.
 //
 // A cancelled message cannot be resent — send a new one.
 //
@@ -88,11 +88,9 @@ func NewMessageService(opts ...option.RequestOption) (r MessageService) {
 // `scheduled_at` is the time it would have gone out. `GET /v3/messages/{id}` keeps
 // reporting both afterwards.
 //
-// `events` is the message lifecycle as it stood immediately before the
-// cancellation: the CANCELLED entry is written asynchronously and lands a moment
-// later, so read `status` for the outcome. If you need the entry itself, re-fetch
-// the message after a few seconds — `GET /v3/messages/{id}` is cached briefly, so
-// an immediate re-fetch can still show the pre-cancellation state.
+// Sent writes CANCELLED before reading the timeline, so the returned `events`
+// includes the cancellation. A separate cached message lookup can briefly show the
+// previous state.
 func (r *MessageService) Cancel(ctx context.Context, id string, params MessageCancelParams, opts ...option.RequestOption) (res *APIResponseOfCancelledMessage, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -132,14 +130,14 @@ func (r *MessageService) Cancel(ctx context.Context, id string, params MessageCa
 // A message still in flight (QUEUED, PROCESSED, ROUTED), held for quiet hours
 // (SCHEDULED), or SENT less than 15 minutes ago returns 409. A message can be
 // resent more than once, one resend at a time: while an earlier resend of it is
-// still in flight, a new resend returns 409, so a double click or a retried
-// request does not send it twice. Each accepted resend is another new message. A
-// resend can itself be resent; the new message's parent is still the original.
+// still in flight, a new resend returns 409. Each accepted resend is another new
+// message. A resend can itself be resent; the new message's parent is still the
+// original.
 //
 // The resend keeps the channel the message was originally requested on; the
-// channel cannot be changed on a resend — send a new message instead.
-// `Idempotency-Key` is honoured, so a retried request replays the first accepted
-// response instead of resending twice.
+// channel cannot be changed on a resend. To change channels, send a new message.
+// An identical retry with the same `Idempotency-Key` can replay a stored success.
+// Check the outcome before retrying to avoid duplicate sends.
 //
 // The response has the same shape as `POST /v3/messages`: `recipients` has a
 // single entry whose `message_id` is the new message's id.
@@ -161,9 +159,10 @@ func (r *MessageService) Resend(ctx context.Context, id string, params MessageRe
 }
 
 // Retrieves the activity log for a specific message. Activities track the message
-// lifecycle including acceptance, processing, sending, delivery, and any errors. A
-// SCHEDULED entry carries scheduled_at, the release instant in UTC as it stood at
-// that moment. Other entries have no scheduled_at key.
+// lifecycle including acceptance, processing, sending, delivery, and any errors.
+// Only the newest entry per status is returned, including SCHEDULED, CANCELLED,
+// FILTERED and BLOCKED. SCHEDULED and CANCELLED can carry scheduled_at, the latest
+// hold's due time. Prices are message totals repeated on each activity.
 func (r *MessageService) GetActivities(ctx context.Context, id string, query MessageGetActivitiesParams, opts ...option.RequestOption) (res *APIResponseOfMessageActivities, err error) {
 	if !param.IsOmitted(query.XProfileID) {
 		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", query.XProfileID.Value)))
@@ -199,7 +198,8 @@ func (r *MessageService) GetStatus(ctx context.Context, id string, query Message
 	return res, err
 }
 
-// Sends a message to one or more recipients using a template. Supports
+// Sends a template or plain text to one or more recipients. A `202` confirms
+// acceptance. A missing SMS route can cause a later delivery failure. Supports
 // multi-channel broadcast — when multiple channels are specified (e.g. ["sms",
 // "whatsapp"]), a separate message is created for each (recipient, channel) pair.
 // To choose which of your own numbers a send goes out from, use 'channels':
@@ -210,30 +210,40 @@ func (r *MessageService) GetStatus(ctx context.Context, id string, query Message
 // on your account. Like the other account-level preconditions below, that is
 // checked per message rather than when the request is received: the request is
 // still accepted with 202, and each affected message is reported as BLOCKED with
-// error code BUSINESS_029 on GET /messages/{id} and the message.blocked webhook.
-// Each channel's numbers restrict which numbers that channel may use; it does not
-// choose channels — 'channel' does, and the two can be combined. With 'channel'
-// left at auto-detect, a recipient best served by a channel you listed no numbers
-// for still goes out on it. Where several of the listed numbers could serve a
-// recipient, routing prefers the one whose area code matches theirs. Keys: sms,
-// whatsapp, rcs, mms. Returns immediately with per-recipient message IDs for async
-// tracking via webhooks or the GET /messages/{id} endpoint. Sends gated before any
-// delivery attempt do not reject the request — an account-level precondition such
-// as insufficient balance, a template not approved for sending, or free-form
-// content with no open conversation with the contact. The send is accepted with
-// 202 and the affected messages are reported as BLOCKED on GET /messages/{id} and
-// the message.blocked webhook. To send later, set scheduled_at (ISO-8601 with an
-// explicit UTC offset; a value without one is rejected) between 1 minute and 30
-// days ahead: the response is a ScheduledSendMessageResponse (the same fields plus
-// scheduled_at; status is still QUEUED), each message then moves to SCHEDULED, is
-// held and released at that time (within a few minutes), and a message.scheduled
-// webhook fires once it is held. Balance and template approval are evaluated at
-// release, not at acceptance. Quiet hours are not checked when the request is
-// accepted: if the time falls inside a legally protected quiet-hours window for a
-// recipient, that message is moved to the next allowed time at release and a
-// second message.scheduled webhook reports the new scheduled_at. An account may
-// hold at most 1,000,000 scheduled messages at once: a message scheduled past that
-// is reported as BLOCKED (LIMIT_001) instead of being held.
+// error code BUSINESS_029 on GET /v3/messages/{id} and the message.blocked
+// webhook. Each channel's numbers restrict which numbers that channel may use; it
+// does not choose channels — 'channel' does, and the two can be combined. With
+// 'channel' left at auto-detect, a recipient best served by a channel you listed
+// no numbers for still goes out on it. Where several of the listed numbers could
+// serve a recipient, routing prefers the one whose area code matches theirs. Keys:
+// sms, whatsapp, rcs, mms. Returns immediately with per-recipient message IDs for
+// async tracking via webhooks or the GET /v3/messages/{id} endpoint. Use sandbox:
+// true to simulate without template lookup, message storage, queueing, callbacks
+// or charges. An omitted or false flag allows delivery. On a live send, an unknown
+// template returns 404 (RESOURCE_002), and an explicitly requested channel without
+// template approval can return 400 (BUSINESS_012). Later preconditions include
+// insufficient balance, a template not approved for sending, or free-form content
+// with no open conversation with the contact. These later gates can produce
+// BLOCKED after 202 on GET /v3/messages/{id} and the message.blocked webhook. To
+// send later, set scheduled_at (ISO-8601 with an explicit UTC offset; a value
+// without one is rejected) between 1 minute and 30 days ahead: the response is a
+// ScheduledSendMessageResponse (the same fields plus scheduled_at; status is still
+// QUEUED). A message held as SCHEDULED becomes eligible for asynchronous release
+// at that time, and a message.scheduled webhook fires once it is held. Balance and
+// template approval are evaluated at release, not at acceptance. Quiet hours are
+// not checked when the request is accepted: if the time falls inside a legally
+// protected quiet-hours window for a recipient, that message is moved to the next
+// allowed time at release and a second message.scheduled webhook reports the new
+// scheduled_at. An account may hold at most 1,000,000 scheduled messages at once:
+// a message scheduled past that is reported as BLOCKED (LIMIT_001) instead of
+// being held. Pass an optional agent_id (UUID of one of your non-retired Sent
+// Agents) to hand off each recipient to that agent once their message is accepted
+// by the provider (SENT). For scheduled messages, enrollment runs after release
+// when the message is sent; cancelled, blocked, or failed sends (including carrier
+// failures received before enrollment runs) are not enrolled, and a carrier
+// failure arriving after enrollment ends the newly created instance if no turn has
+// started yet. The agent's configured mode governs routing and wakes, and the
+// transactional send does not count against the agent's spend cap.
 func (r *MessageService) Send(ctx context.Context, params MessageSendParams, opts ...option.RequestOption) (res *MessageSendResponse, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -400,12 +410,14 @@ type Message struct {
 	// Switch on this rather than on reason: the code is stable, the wording may be
 	// improved. It is the platform's classification of the outcome, never a carrier or
 	// vendor code.
-	ReasonCode       string `json:"reason_code" api:"nullable"`
-	RegionCode       string `json:"region_code"`
-	Status           string `json:"status"`
-	TemplateCategory string `json:"template_category" api:"nullable"`
-	TemplateID       string `json:"template_id" api:"nullable" format:"uuid"`
-	TemplateName     string `json:"template_name" api:"nullable"`
+	ReasonCode string `json:"reason_code" api:"nullable"`
+	RegionCode string `json:"region_code"`
+	// UTC release time when the message was scheduled. Omitted for immediate sends.
+	ScheduledAt      time.Time `json:"scheduled_at" format:"date-time"`
+	Status           string    `json:"status"`
+	TemplateCategory string    `json:"template_category" api:"nullable"`
+	TemplateID       string    `json:"template_id" api:"nullable" format:"uuid"`
+	TemplateName     string    `json:"template_name" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		ID                 respjson.Field
@@ -424,6 +436,7 @@ type Message struct {
 		Reason             respjson.Field
 		ReasonCode         respjson.Field
 		RegionCode         respjson.Field
+		ScheduledAt        respjson.Field
 		Status             respjson.Field
 		TemplateCategory   respjson.Field
 		TemplateID         respjson.Field
@@ -465,12 +478,10 @@ func (r *MessageActivities) UnmarshalJSON(data []byte) error {
 
 // A single message activity event for v3 API.
 //
-// The activity list mixes statuses, so unlike a message it is one shape rather
-// than two: a SCHEDULED entry carries scheduled_at, and every other entry has no
-// such key.
+// SCHEDULED and CANCELLED can carry scheduled_at.
 type MessageActivity struct {
-	// Active contact markup applied on top of the channel cost, formatted to 4 decimal
-	// places.
+	// Total active contact markup for the message, repeated on each activity to four
+	// decimal places.
 	ActiveContactPrice string `json:"active_contact_price" api:"nullable"`
 	// Human-readable description of the activity
 	Description string `json:"description"`
@@ -478,8 +489,8 @@ type MessageActivity struct {
 	// outbound, the external sender for inbound). Null when not reported by the
 	// provider.
 	From string `json:"from" api:"nullable"`
-	// Channel cost for this activity (e.g., SMS/WhatsApp provider cost), formatted to
-	// 4 decimal places.
+	// Total channel cost for the message, repeated on each activity to four decimal
+	// places.
 	Price string `json:"price" api:"nullable"`
 	// A human-readable sentence for reason_code, for example "The recipient is not
 	// registered on this channel" Omitted whenever reason_code is.
@@ -490,15 +501,12 @@ type MessageActivity struct {
 	// rather than on reason: the code is stable, the wording may be improved. Same
 	// wire name and vocabulary as on the message and the webhook.
 	ReasonCode string `json:"reason_code" api:"nullable"`
-	// SCHEDULED and CANCELLED activities only, in UTC: on a SCHEDULED entry, when the
-	// held message will be released for delivery; on a CANCELLED entry, the instant
-	// that was called off. Same wire name as on the send response, the message and the
-	// webhook. Omitted on every other activity. A message that quiet hours moved at
-	// release has two SCHEDULED entries, each carrying the instant as it stood at that
-	// moment.
+	// Due time in UTC on SCHEDULED or the time called off on CANCELLED. If quiet hours
+	// move the hold, the timeline returns only the later SCHEDULED entry.
 	ScheduledAt time.Time `json:"scheduled_at" api:"nullable" format:"date-time"`
 	// Activity status. Outbound: QUEUED, PROCESSED, ROUTED, SCHEDULED, SENT,
-	// DELIVERED, READ, FAILED. Inbound (from contact): RECEIVED (terminal).
+	// DELIVERED, READ, FAILED, CANCELLED, FILTERED, BLOCKED. Inbound (from contact):
+	// RECEIVED (terminal).
 	Status string `json:"status"`
 	// When this activity occurred
 	Timestamp time.Time `json:"timestamp" format:"date-time"`
@@ -540,8 +548,8 @@ type MessageBody struct {
 	Header  string          `json:"header" api:"nullable"`
 	// The media asset that rode a message's header, recorded as sent.
 	HeaderMedia MessageHeaderMedia `json:"headerMedia" api:"nullable"`
-	// MMS attachments, as the publicly fetchable URLs handed to the carrier. Null on
-	// every other channel.
+	// Media recorded with the message, including MMS attachments, RCS files and
+	// template media, and captured inbound attachments.
 	//
 	// Persisted rather than derived because a resend and a curfew release rebuild the
 	// send from the stored row — MessageReplayCommandBuilder reads templateId and
@@ -619,7 +627,8 @@ func (r *MessageChannelOptionsParam) UnmarshalJSON(data []byte) error {
 
 // The media asset that rode a message's header, recorded as sent.
 type MessageHeaderMedia struct {
-	// "image", "video" or "document" — taken from the header's media variable.
+	// image, video, document, gif (legacy WhatsApp header) or animation (content
+	// template).
 	Type string `json:"type"`
 	// The https URL the caller supplied for this send. Never the template's stored
 	// props.sample, which is Meta's expiring header_handle rather than what was
@@ -693,14 +702,15 @@ func (r *MessageMedia) UnmarshalJSON(data []byte) error {
 
 // What one recipient of a send got, as the API reports it.
 type MessageRecipient struct {
-	// Resolved template body for this recipient's channel, or null when the channel is
-	// auto-detected.
+	// Body preview when available. Automatic routing can show an SMS preview before
+	// the final channel is selected. Simulated recipients can omit it.
 	Body string `json:"body" api:"nullable"`
-	// Channel this message will be sent on — sms, whatsapp — or null to auto-detect.
+	// Requested channel: sms, whatsapp, rcs or mms. Automatic routing returns sent on
+	// live requests and can be null in sandbox.
 	Channel string `json:"channel" api:"nullable"`
 	// Identifier for tracking this recipient's message.
 	MessageID string `json:"message_id" format:"uuid"`
-	// Phone number in E.164 format.
+	// Recipient as supplied, which can omit the leading plus.
 	To string `json:"to"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -771,6 +781,8 @@ func (r *MessageSendResponse) UnmarshalJSON(data []byte) error {
 // which of the two to answer with. From always returns this type.
 type MessageSendResult struct {
 	Recipients []MessageRecipient `json:"recipients"`
+	// UTC release time when the message was scheduled. Omitted for immediate sends.
+	ScheduledAt time.Time `json:"scheduled_at" format:"date-time"`
 	// QUEUED: the batch is accepted. A request that carried scheduled_at is QUEUED
 	// here too; each message moves to SCHEDULED once it is held, as GET
 	// /v3/messages/{id} and the message.scheduled webhook report.
@@ -780,6 +792,7 @@ type MessageSendResult struct {
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Recipients   respjson.Field
+		ScheduledAt  respjson.Field
 		Status       respjson.Field
 		TemplateID   respjson.Field
 		TemplateName respjson.Field
@@ -863,16 +876,26 @@ type MessageGetStatusParams struct {
 }
 
 type MessageSendParams struct {
+	// Optional Sent Agent ID to hand this conversation off to. The agent must belong
+	// to your account and must not be stopped or archived. Each recipient is enrolled
+	// with the agent asynchronously once their message is accepted by the provider
+	// (SENT), including when a scheduled message is released, and the agent's
+	// configured mode governs routing and wakes. Cancelled, blocked, or failed sends
+	// (including carrier failures received before enrollment runs) are not enrolled,
+	// and a carrier failure arriving after enrollment ends the newly created instance
+	// if no turn has started yet. Transactional sends with agent_id do not count
+	// against the agent's spend cap or billing.
+	AgentID param.Opt[string] `json:"agent_id,omitzero" format:"uuid"`
 	// Optional future send time as an ISO-8601 timestamp with an explicit UTC offset,
 	// e.g. 2026-10-01T09:00:00+02:00 or 2026-10-01T07:00:00Z. A value without an
 	// offset is rejected (400) rather than read in the server's zone. The offset only
 	// fixes the instant: it is stored and echoed in UTC as scheduled_at. Omit to send
-	// now. Must be at least one minute ahead and at most 30 days ahead. Accepted
-	// messages report SCHEDULED and are released for delivery at this time. Quiet
-	// hours, balance and template approval are evaluated at release, not at
-	// acceptance: a message whose time falls inside a recipient's protected
-	// quiet-hours window is moved to the next allowed time and a second
-	// message.scheduled webhook reports the new scheduled_at.
+	// now. Must be at least one minute ahead and at most 30 days ahead. The initial
+	// response is QUEUED. A held message becomes SCHEDULED and eligible for
+	// asynchronous release at that time. Quiet hours, balance and template approval
+	// are evaluated at release, not at acceptance: a message whose time falls inside a
+	// recipient's protected quiet-hours window is moved to the next allowed time and a
+	// second message.scheduled webhook reports the new scheduled_at.
 	ScheduledAt param.Opt[time.Time] `json:"scheduled_at,omitzero" format:"date-time"`
 	// Subject line for this send, overriding the template's. MMS only; ignored on
 	// every other channel. Most handsets render it above the body, some ignore it
@@ -880,8 +903,8 @@ type MessageSendParams struct {
 	Subject param.Opt[string] `json:"subject,omitzero"`
 	// Plain-text (free-form) message body. Provide either Template or this.
 	Text param.Opt[string] `json:"text,omitzero"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
@@ -933,7 +956,9 @@ type MessageSendParams struct {
 	// SDK-style template reference: resolve by id, by slug or by name (exactly one),
 	// with optional parameters.
 	Template TemplateRefParam `json:"template,omitzero"`
-	// List of recipient phone numbers in E.164 format (multi-recipient fan-out)
+	// Recipient numbers that can be normalized to E.164. Responses can echo the input
+	// without a leading plus. The deployment's recipient limit applies (default 1,000
+	// per request).
 	To []string `json:"to,omitzero"`
 	paramObj
 }

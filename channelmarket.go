@@ -154,12 +154,13 @@ func (r *ChannelMarketService) Get(ctx context.Context, type_ string, params Cha
 // { "compliance": { "brand": { "contact_phone": "+12125550123" } } }
 // ```
 //
-// | Body                           | Effect                                                       |
-// | ------------------------------ | ------------------------------------------------------------ |
-// | `"brand": { … }`               | supplies or corrects the identity, and takes one of your own |
-// | `"brand": { "inherit": true }` | runs on your organization's, giving up your own              |
-// | `"brand": null`                | the same thing, said the short way                           |
-// | key omitted                    | left exactly as it is                                        |
+// | Body                           | Effect                                                                                                                  |
+// | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+// | `"brand": { … }`               | supplies or corrects the identity, and takes one of your own                                                            |
+// | `"brand": { "field": null }`   | clears that field of your own; a field the brand must have is `400`                                                     |
+// | `"brand": { "inherit": true }` | runs on your organization's, giving up your own: `409` once it is in review or has campaigns, `400` for an organization |
+// | `"brand": null`                | the same thing, said the short way                                                                                      |
+// | key omitted                    | left exactly as it is                                                                                                   |
 //
 // The brand read on this path, its `id` and `vetting` included, can be sent back
 // unchanged: both are read-only and ignored.
@@ -525,7 +526,7 @@ type ChannelMarket struct {
 	// specific is known it is the generic reason for the status.
 	ReasonCode string `json:"reason_code" api:"nullable"`
 	// Where this market's sender stands, in terms of who is holding it up —
-	// PROVISIONING, ACTION_NEEDED, PENDING_REVIEW or ACTIVE. Read-only.
+	// PROVISIONING, ACTION_NEEDED, PENDING_REVIEW, ACTIVE or INACTIVE. Read-only.
 	//
 	// Resolved rather than reported raw: a live sender reads ACTIVE whatever it still
 	// owes, a market with outstanding requirements or an open resubmission request
@@ -561,7 +562,7 @@ func (r *ChannelMarket) UnmarshalJSON(data []byte) error {
 }
 
 // Where this market's sender stands, in terms of who is holding it up —
-// PROVISIONING, ACTION_NEEDED, PENDING_REVIEW or ACTIVE. Read-only.
+// PROVISIONING, ACTION_NEEDED, PENDING_REVIEW, ACTIVE or INACTIVE. Read-only.
 //
 // Resolved rather than reported raw: a live sender reads ACTIVE whatever it still
 // owes, a market with outstanding requirements or an open resubmission request
@@ -588,6 +589,8 @@ type MarketNumber struct {
 	AreaCode string `json:"area_code" api:"nullable"`
 	// The campaign the number belongs to (US TEN_DLC); null otherwise.
 	CampaignID string `json:"campaign_id" api:"nullable" format:"uuid"`
+	// Sender UUID for agent channels.sender_ids. Omitted while assignment is pending.
+	SenderID string `json:"sender_id" api:"nullable" format:"uuid"`
 	// The number, or the sender id; null until it is assigned.
 	SenderValue string `json:"sender_value" api:"nullable"`
 	// ACTIVE, PROVISIONING or INACTIVE.
@@ -598,6 +601,7 @@ type MarketNumber struct {
 	JSON struct {
 		AreaCode    respjson.Field
 		CampaignID  respjson.Field
+		SenderID    respjson.Field
 		SenderValue respjson.Field
 		Status      respjson.Field
 		Type        respjson.Field
@@ -650,8 +654,8 @@ type ChannelMarketUpdateParams struct {
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	// The compliance values a market registers with. `brand` and `campaign` apply to
-	// US `TEN_DLC`; other markets fill this map with the document keys their own
-	// requirements name.
+	// US `TEN_DLC`; other markets use keys from their own requirements for answers.
+	// Upload files separately.
 	Compliance MarketComplianceParam `json:"compliance,omitzero"`
 	paramObj
 }
@@ -678,15 +682,15 @@ type ChannelMarketAddNumbersParams struct {
 	//
 	// POST adds them to what the market or campaign already asks for; PATCH replaces
 	// that list with them, and has to cover every number already held, since none is
-	// ever released.
+	// ever released. The sum of all quantities must not exceed 49.
 	Numbers        []SMSNumberRequestParam `json:"numbers,omitzero" api:"required"`
 	IdempotencyKey string                  `header:"Idempotency-Key" api:"required" json:"-"`
 	// The campaign to add the numbers to, as campaigns[].id reports it. Required on
 	// SMS US TEN_DLC, where every number belongs to a campaign; refused on a market
 	// without campaigns.
 	CampaignID param.Opt[string] `json:"campaign_id,omitzero" format:"uuid"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox    param.Opt[bool]   `json:"sandbox,omitzero"`
 	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
@@ -727,14 +731,14 @@ type ChannelMarketReplaceNumbersParams struct {
 	//
 	// POST adds them to what the market or campaign already asks for; PATCH replaces
 	// that list with them, and has to cover every number already held, since none is
-	// ever released.
+	// ever released. The sum of all quantities must not exceed 49.
 	Numbers []SMSNumberRequestParam `json:"numbers,omitzero" api:"required"`
 	// The campaign to add the numbers to, as campaigns[].id reports it. Required on
 	// SMS US TEN_DLC, where every number belongs to a campaign; refused on a market
 	// without campaigns.
 	CampaignID param.Opt[string] `json:"campaign_id,omitzero" format:"uuid"`
-	// Sandbox flag - when true, the operation is simulated without side effects Useful
-	// for testing integrations without actual execution
+	// Set to true to simulate this change. Validation can read live data. Rate limits
+	// and replay handling still apply.
 	Sandbox        param.Opt[bool]   `json:"sandbox,omitzero"`
 	IdempotencyKey param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID     param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`

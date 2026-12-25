@@ -79,10 +79,10 @@ func TestProfileNewWithOptionalParams(t *testing.T) {
 		InheritTemplates:   param.Null[bool](),
 		Name:               sentdm.String("Sales Team"),
 		PaymentDetails: sentdm.PaymentDetailsParam{
-			CardNumber: "4111111111111111",
-			Cvc:        "123",
-			Expiry:     "09/27",
-			ZipCode:    "10001",
+			CardNumber: "3216699102256101",
+			Cvc:        "3216",
+			Expiry:     "11/66",
+			ZipCode:    "x",
 		},
 		Sandbox:   sentdm.Bool(false),
 		ShortName: sentdm.String("SALES"),
@@ -268,7 +268,7 @@ func TestProfileDeleteWithOptionalParams(t *testing.T) {
 		"770e8400-e29b-41d4-a716-446655440002",
 		sentdm.ProfileDeleteParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 		},

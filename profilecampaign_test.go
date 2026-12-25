@@ -47,7 +47,7 @@ func TestProfileCampaignNewWithOptionalParams(t *testing.T) {
 				OptoutMessage:          sentdm.String("You have been unsubscribed. Reply START to opt back in."),
 				PrivacyPolicyLink:      sentdm.String("https://acmecorp.com/privacy"),
 				TermsAndConditionsLink: sentdm.String("https://acmecorp.com/terms"),
-				Volume:                 sentdm.String("volume"),
+				Volume:                 sentdm.String("\n\u000b\t\r\r \t"),
 			},
 			Sandbox:        sentdm.Bool(false),
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
@@ -98,7 +98,7 @@ func TestProfileCampaignUpdateWithOptionalParams(t *testing.T) {
 				OptoutMessage:          sentdm.String("optoutMessage"),
 				PrivacyPolicyLink:      sentdm.String("https://example.com"),
 				TermsAndConditionsLink: sentdm.String("https://example.com"),
-				Volume:                 sentdm.String("volume"),
+				Volume:                 sentdm.String("\n\u000b\t\r\r \t"),
 			},
 			Sandbox:        sentdm.Bool(false),
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
@@ -162,7 +162,7 @@ func TestProfileCampaignDeleteWithOptionalParams(t *testing.T) {
 		sentdm.ProfileCampaignDeleteParams{
 			ProfileID: "770e8400-e29b-41d4-a716-446655440002",
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 		},
