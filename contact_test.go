@@ -118,8 +118,8 @@ func TestContactListWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Contacts.List(context.TODO(), sentdm.ContactListParams{
 		Channel:    sentdm.String("channel"),
-		Page:       sentdm.Int(0),
-		PageSize:   sentdm.Int(0),
+		Page:       sentdm.Int(1),
+		PageSize:   sentdm.Int(1),
 		Phone:      sentdm.String("phone"),
 		Search:     sentdm.String("search"),
 		XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
@@ -151,7 +151,7 @@ func TestContactDeleteWithOptionalParams(t *testing.T) {
 		"6ba7b810-9dad-11d1-80b4-00c04fd430c8",
 		sentdm.ContactDeleteParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 		},

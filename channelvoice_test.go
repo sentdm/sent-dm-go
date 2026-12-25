@@ -153,7 +153,7 @@ func TestChannelVoiceRotateSecretWithOptionalParams(t *testing.T) {
 		"+12125550100",
 		sentdm.ChannelVoiceRotateSecretParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
@@ -186,7 +186,7 @@ func TestChannelVoiceTestWithOptionalParams(t *testing.T) {
 		"+12025550123",
 		sentdm.ChannelVoiceTestParams{
 			MutationRequest: sentdm.MutationRequestParam{
-				Sandbox: sentdm.Bool(false),
+				Sandbox: sentdm.Bool(true),
 			},
 			IdempotencyKey: sentdm.String("req_abc123_retry1"),
 			XProfileID:     sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
