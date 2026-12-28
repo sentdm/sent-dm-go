@@ -79,8 +79,8 @@ func TestSenderProfileNewWithOptionalParams(t *testing.T) {
 				SenderValue: sentdm.String("sender_value"),
 			},
 			Whatsapp: sentdm.SenderProfileWhatsappParam{
-				PhoneNumberID: sentdm.String("x"),
-				WabaID:        sentdm.String("P"),
+				PhoneNumberID: sentdm.String("\n\u000b22511571\u000b\r \r\f\u000b\r\n\t\t"),
+				WabaID:        sentdm.String("\n\u000b22511571\u000b\r \r\f\u000b\r\n\t\t"),
 			},
 		},
 		Compliance: sentdm.MarketComplianceParam{
