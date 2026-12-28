@@ -1135,6 +1135,8 @@ type InboundMessageEventPayload struct {
 	Channel string `json:"channel"`
 	// The currency of price: always USD. Sent with price and omitted without it.
 	Currency string `json:"currency" api:"nullable"`
+	// The answers to a WhatsApp Flow and the message whose Flow was submitted.
+	FlowResponse InboundMessageEventPayloadFlowResponse `json:"flow_response" api:"nullable"`
 	// Attachments the contact sent, present only on channels that carry them (mms
 	// today) and omitted otherwise. Some inbound MMS routes forward text only: their
 	// attachments are unavailable both here and on the stored message.
@@ -1185,6 +1187,7 @@ type InboundMessageEventPayload struct {
 		AccountID      respjson.Field
 		Channel        respjson.Field
 		Currency       respjson.Field
+		FlowResponse   respjson.Field
 		Media          respjson.Field
 		MessageID      respjson.Field
 		OutboundNumber respjson.Field
@@ -1203,6 +1206,32 @@ type InboundMessageEventPayload struct {
 // Returns the unmodified JSON received from the API
 func (r InboundMessageEventPayload) RawJSON() string { return r.JSON.raw }
 func (r *InboundMessageEventPayload) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The answers to a WhatsApp Flow and the message whose Flow was submitted.
+type InboundMessageEventPayloadFlowResponse struct {
+	// The answers as WhatsApp returns them, keyed by the Flow's own field names.
+	Answers any    `json:"answers"`
+	FlowID  string `json:"flow_id" api:"nullable"`
+	// The Sent message whose Flow was submitted; null when the reply names none this
+	// account sent.
+	InReplyTo  string `json:"in_reply_to" api:"nullable" format:"uuid"`
+	TemplateID string `json:"template_id" api:"nullable" format:"uuid"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Answers     respjson.Field
+		FlowID      respjson.Field
+		InReplyTo   respjson.Field
+		TemplateID  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r InboundMessageEventPayloadFlowResponse) RawJSON() string { return r.JSON.raw }
+func (r *InboundMessageEventPayloadFlowResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -1492,8 +1521,9 @@ type MessageEventPayload struct {
 	// before and after. A consumer that recorded a future send from the first event
 	// has what it needs to un-record it from the second. Omitted on every other event.
 	ScheduledAt string `json:"scheduled_at" api:"nullable"`
-	// The SMS segments Price was charged for; 1 on every other channel. Sent with
-	// price and omitted with it or when not known.
+	// The units Price was charged for: SMS segments, the units of every content type
+	// of an outbound RCS message, 1 on every other channel. Sent with price and
+	// omitted with it or when not known.
 	Segments int64 `json:"segments" api:"nullable"`
 	// The Sent agent (Sent Agents) that sent this message, when one did. Not the RCS
 	// agent_id above: that names the RCS sender agent, this names the autonomous agent
@@ -1699,6 +1729,10 @@ type TemplateEventPayload struct {
 	TemplateID string `json:"template_id" format:"uuid"`
 	// The template's display name.
 	TemplateName string `json:"template_name"`
+	// The template version the event is about: the edit a review decided, while an
+	// approved version keeps sending until each channel approves the edit. Omitted
+	// when the event is not about a version.
+	Version int64 `json:"version" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Status             respjson.Field
@@ -1711,6 +1745,7 @@ type TemplateEventPayload struct {
 		Reason             respjson.Field
 		TemplateID         respjson.Field
 		TemplateName       respjson.Field
+		Version            respjson.Field
 		ExtraFields        map[string]respjson.Field
 		raw                string
 	} `json:"-"`
@@ -1887,6 +1922,8 @@ type WebhookDeliveryEventDataUnionPayload struct {
 	// This field is from variant [InboundMessageEventPayload].
 	ReceivedAt string `json:"received_at"`
 	// This field is from variant [InboundMessageEventPayload].
+	FlowResponse InboundMessageEventPayloadFlowResponse `json:"flow_response"`
+	// This field is from variant [InboundMessageEventPayload].
 	Media []InboundMedia `json:"media"`
 	// This field is from variant [InboundMessageEventPayload].
 	Referral any    `json:"referral"`
@@ -1900,6 +1937,8 @@ type WebhookDeliveryEventDataUnionPayload struct {
 	Category string `json:"category"`
 	// This field is from variant [TemplateEventPayload].
 	Language string `json:"language"`
+	// This field is from variant [TemplateEventPayload].
+	Version int64 `json:"version"`
 	// This field is from variant [ChannelEventPayload].
 	Country string `json:"country"`
 	// This field is from variant [ChannelEventPayload].
@@ -1996,6 +2035,7 @@ type WebhookDeliveryEventDataUnionPayload struct {
 		UpdatedAt          respjson.Field
 		InboundNumber      respjson.Field
 		ReceivedAt         respjson.Field
+		FlowResponse       respjson.Field
 		Media              respjson.Field
 		Referral           respjson.Field
 		Text               respjson.Field
@@ -2004,6 +2044,7 @@ type WebhookDeliveryEventDataUnionPayload struct {
 		AutoReplyAction    respjson.Field
 		Category           respjson.Field
 		Language           respjson.Field
+		Version            respjson.Field
 		Country            respjson.Field
 		Compliance         respjson.Field
 		NumberType         respjson.Field
