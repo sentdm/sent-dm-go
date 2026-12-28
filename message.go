@@ -543,9 +543,27 @@ func (r *MessageActivity) UnmarshalJSON(data []byte) error {
 // silently dropped on whichever path forgot it.
 type MessageBody struct {
 	Buttons []MessageButton `json:"buttons" api:"nullable"`
-	Content string          `json:"content"`
-	Footer  string          `json:"footer" api:"nullable"`
-	Header  string          `json:"header" api:"nullable"`
+	// How many RCS rich cards the message sent in its card message: one is a
+	// standalone card, more is a carousel. Null on every other message, and on a card
+	// message recorded before it was kept (RcsBillingUnits then counts CardMedia).
+	// CardMedia cannot say it, as a card needs no image.
+	CardCount int64 `json:"cardCount" api:"nullable"`
+	// The images and videos of the RCS rich cards a message sent, in card order; null
+	// on every other message. The cards' titles and descriptions are lines of Content
+	// and their suggestions are in Buttons, so history and the inbox show them as they
+	// show any message.
+	//
+	// Not Media: a replay resends that as the request's attachments
+	// (MessageReplayCommandBuilder), which would turn a card's picture into an MMS
+	// attachment or a WhatsApp header on the next attempt.
+	CardMedia []MessageMedia `json:"cardMedia" api:"nullable"`
+	Content   string         `json:"content"`
+	// The answers to a WhatsApp Flow, with the message the contact answered. The
+	// answers are kept as WhatsApp returned them, keyed by the Flow's own field names,
+	// which only the customer who built the Flow knows the meaning of.
+	FlowResponse MessageBodyFlowResponse `json:"flowResponse" api:"nullable"`
+	Footer       string                  `json:"footer" api:"nullable"`
+	Header       string                  `json:"header" api:"nullable"`
 	// The media asset that rode a message's header, recorded as sent.
 	HeaderMedia MessageHeaderMedia `json:"headerMedia" api:"nullable"`
 	// Media recorded with the message, including MMS attachments, RCS files and
@@ -560,15 +578,18 @@ type MessageBody struct {
 	Subject string `json:"subject" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Buttons     respjson.Field
-		Content     respjson.Field
-		Footer      respjson.Field
-		Header      respjson.Field
-		HeaderMedia respjson.Field
-		Media       respjson.Field
-		Subject     respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
+		Buttons      respjson.Field
+		CardCount    respjson.Field
+		CardMedia    respjson.Field
+		Content      respjson.Field
+		FlowResponse respjson.Field
+		Footer       respjson.Field
+		Header       respjson.Field
+		HeaderMedia  respjson.Field
+		Media        respjson.Field
+		Subject      respjson.Field
+		ExtraFields  map[string]respjson.Field
+		raw          string
 	} `json:"-"`
 }
 
@@ -578,17 +599,58 @@ func (r *MessageBody) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-type MessageButton struct {
-	PostbackData string `json:"postbackData" api:"nullable"`
-	Text         string `json:"text" api:"nullable"`
-	Type         string `json:"type"`
-	Value        string `json:"value"`
+// The answers to a WhatsApp Flow, with the message the contact answered. The
+// answers are kept as WhatsApp returned them, keyed by the Flow's own field names,
+// which only the customer who built the Flow knows the meaning of.
+type MessageBodyFlowResponse struct {
+	Answers any `json:"answers"`
+	// The Flow the message's button opened, as the message recorded it.
+	FlowID string `json:"flowId" api:"nullable"`
+	// The message whose Flow was submitted; null when the reply names none this
+	// customer sent.
+	InReplyTo string `json:"inReplyTo" api:"nullable" format:"uuid"`
+	// The template that message was sent from.
+	TemplateID string `json:"templateId" api:"nullable" format:"uuid"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
+		Answers     respjson.Field
+		FlowID      respjson.Field
+		InReplyTo   respjson.Field
+		TemplateID  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r MessageBodyFlowResponse) RawJSON() string { return r.JSON.raw }
+func (r *MessageBodyFlowResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type MessageButton struct {
+	// The event a calendar button adds: title, start and end as ISO 8601 date-times,
+	// and a description.
+	Event MessageButtonEvent `json:"event" api:"nullable"`
+	// The place a view_location button shows: its coordinates, and the label on the
+	// pin.
+	Location     MessageButtonLocation `json:"location" api:"nullable"`
+	PostbackData string                `json:"postbackData" api:"nullable"`
+	Text         string                `json:"text" api:"nullable"`
+	Type         string                `json:"type"`
+	Value        string                `json:"value"`
+	// A url button whose page RCS opens inside the chat: FULL, HALF or TALL, as Google
+	// names the sizes. Null opens it in the browser.
+	Webview string `json:"webview" api:"nullable"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Event        respjson.Field
+		Location     respjson.Field
 		PostbackData respjson.Field
 		Text         respjson.Field
 		Type         respjson.Field
 		Value        respjson.Field
+		Webview      respjson.Field
 		ExtraFields  map[string]respjson.Field
 		raw          string
 	} `json:"-"`
@@ -597,6 +659,52 @@ type MessageButton struct {
 // Returns the unmodified JSON received from the API
 func (r MessageButton) RawJSON() string { return r.JSON.raw }
 func (r *MessageButton) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The event a calendar button adds: title, start and end as ISO 8601 date-times,
+// and a description.
+type MessageButtonEvent struct {
+	Description string `json:"description" api:"nullable"`
+	End         string `json:"end"`
+	Start       string `json:"start"`
+	Title       string `json:"title"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Description respjson.Field
+		End         respjson.Field
+		Start       respjson.Field
+		Title       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r MessageButtonEvent) RawJSON() string { return r.JSON.raw }
+func (r *MessageButtonEvent) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The place a view_location button shows: its coordinates, and the label on the
+// pin.
+type MessageButtonLocation struct {
+	Label     string `json:"label" api:"nullable"`
+	Latitude  string `json:"latitude"`
+	Longitude string `json:"longitude"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Label       respjson.Field
+		Latitude    respjson.Field
+		Longitude   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r MessageButtonLocation) RawJSON() string { return r.JSON.raw }
+func (r *MessageButtonLocation) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -679,6 +787,9 @@ type MessageMedia struct {
 	// matches what the carrier said it sent. It is the only integrity signal available
 	// on an attachment nobody here has read.
 	SourceHashSha256 string `json:"sourceHashSha256" api:"nullable"`
+	// Outbound RCS only: the picture the phone shows while the file loads. Null when
+	// none was given.
+	ThumbnailURL string `json:"thumbnailUrl" api:"nullable"`
 	// Where the file lives. Outbound: the URL the customer gave us and the carrier
 	// fetched. Inbound: the URL the carrier hosts it at, relayed unchanged.
 	URL string `json:"url" api:"nullable"`
@@ -688,6 +799,7 @@ type MessageMedia struct {
 		MimeType         respjson.Field
 		SizeBytes        respjson.Field
 		SourceHashSha256 respjson.Field
+		ThumbnailURL     respjson.Field
 		URL              respjson.Field
 		ExtraFields      map[string]respjson.Field
 		raw              string
