@@ -233,6 +233,264 @@ func (r *TemplateService) Delete(ctx context.Context, id string, params Template
 	return err
 }
 
+// AnyTemplateDefinitionUnion contains all possible properties and values from
+// [TemplateDefinition], [StlDocument].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+type AnyTemplateDefinitionUnion struct {
+	// This field is a union of [TemplateBody], [string]
+	Body AnyTemplateDefinitionUnionBody `json:"body"`
+	// This field is from variant [TemplateDefinition].
+	AuthenticationConfig AuthenticationConfig `json:"authenticationConfig"`
+	// This field is a union of [[]TemplateButton], [[]StlDocumentButton]
+	Buttons AnyTemplateDefinitionUnionButtons `json:"buttons"`
+	// This field is from variant [TemplateDefinition].
+	DefinitionVersion string `json:"definitionVersion"`
+	// This field is a union of [TemplateFooter], [string]
+	Footer AnyTemplateDefinitionUnionFooter `json:"footer"`
+	// This field is a union of [TemplateHeader], [string]
+	Header AnyTemplateDefinitionUnionHeader `json:"header"`
+	// This field is from variant [StlDocument].
+	StlVersion StlDocumentStlVersion `json:"stlVersion"`
+	// This field is from variant [StlDocument].
+	Auth StlDocumentAuth `json:"auth"`
+	// This field is from variant [StlDocument].
+	Card StlDocumentCard `json:"card"`
+	// This field is from variant [StlDocument].
+	Carousel StlDocumentCarousel `json:"carousel"`
+	// This field is from variant [StlDocument].
+	Contact StlDocumentContact `json:"contact"`
+	// This field is from variant [StlDocument].
+	Format StlDocumentFormat `json:"format"`
+	// This field is from variant [StlDocument].
+	Link StlDocumentLink `json:"link"`
+	// This field is from variant [StlDocument].
+	List StlList `json:"list"`
+	// This field is from variant [StlDocument].
+	Location StlDocumentLocation `json:"location"`
+	// This field is from variant [StlDocument].
+	Media []StlDocumentMedia `json:"media"`
+	// This field is from variant [StlDocument].
+	Offer StlDocumentOffer `json:"offer"`
+	// This field is from variant [StlDocument].
+	Subject string `json:"subject"`
+	// This field is from variant [StlDocument].
+	Template StlTemplate `json:"template"`
+	JSON     struct {
+		Body                 respjson.Field
+		AuthenticationConfig respjson.Field
+		Buttons              respjson.Field
+		DefinitionVersion    respjson.Field
+		Footer               respjson.Field
+		Header               respjson.Field
+		StlVersion           respjson.Field
+		Auth                 respjson.Field
+		Card                 respjson.Field
+		Carousel             respjson.Field
+		Contact              respjson.Field
+		Format               respjson.Field
+		Link                 respjson.Field
+		List                 respjson.Field
+		Location             respjson.Field
+		Media                respjson.Field
+		Offer                respjson.Field
+		Subject              respjson.Field
+		Template             respjson.Field
+		raw                  string
+	} `json:"-"`
+}
+
+func (u AnyTemplateDefinitionUnion) AsTemplateDefinition() (v TemplateDefinition) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u AnyTemplateDefinitionUnion) AsStlMessage() (v StlDocument) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u AnyTemplateDefinitionUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *AnyTemplateDefinitionUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// AnyTemplateDefinitionUnionBody is an implicit subunion of
+// [AnyTemplateDefinitionUnion]. AnyTemplateDefinitionUnionBody provides convenient
+// access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [AnyTemplateDefinitionUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfString]
+type AnyTemplateDefinitionUnionBody struct {
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	// This field is from variant [TemplateBody].
+	Mms TemplateMmsBodyContent `json:"mms"`
+	// This field is from variant [TemplateBody].
+	MultiChannel TemplateBodyContent `json:"multiChannel"`
+	// This field is from variant [TemplateBody].
+	Rcs TemplateBodyContent `json:"rcs"`
+	// This field is from variant [TemplateBody].
+	SMS TemplateBodyContent `json:"sms"`
+	// This field is from variant [TemplateBody].
+	Whatsapp TemplateBodyContent `json:"whatsapp"`
+	JSON     struct {
+		OfString     respjson.Field
+		Mms          respjson.Field
+		MultiChannel respjson.Field
+		Rcs          respjson.Field
+		SMS          respjson.Field
+		Whatsapp     respjson.Field
+		raw          string
+	} `json:"-"`
+}
+
+func (r *AnyTemplateDefinitionUnionBody) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// AnyTemplateDefinitionUnionButtons is an implicit subunion of
+// [AnyTemplateDefinitionUnion]. AnyTemplateDefinitionUnionButtons provides
+// convenient access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [AnyTemplateDefinitionUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfTemplateButtonArray OfStlDocumentButtons]
+type AnyTemplateDefinitionUnionButtons struct {
+	// This field will be present if the value is a [[]TemplateButton] instead of an
+	// object.
+	OfTemplateButtonArray []TemplateButton `json:",inline"`
+	// This field will be present if the value is a [[]StlDocumentButton] instead of an
+	// object.
+	OfStlDocumentButtons []StlDocumentButton `json:",inline"`
+	JSON                 struct {
+		OfTemplateButtonArray respjson.Field
+		OfStlDocumentButtons  respjson.Field
+		raw                   string
+	} `json:"-"`
+}
+
+func (r *AnyTemplateDefinitionUnionButtons) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// AnyTemplateDefinitionUnionFooter is an implicit subunion of
+// [AnyTemplateDefinitionUnion]. AnyTemplateDefinitionUnionFooter provides
+// convenient access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [AnyTemplateDefinitionUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfString]
+type AnyTemplateDefinitionUnionFooter struct {
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	// This field is from variant [TemplateFooter].
+	Template string `json:"template"`
+	// This field is from variant [TemplateFooter].
+	Type string `json:"type"`
+	// This field is from variant [TemplateFooter].
+	Variables []TemplateVariable `json:"variables"`
+	JSON      struct {
+		OfString  respjson.Field
+		Template  respjson.Field
+		Type      respjson.Field
+		Variables respjson.Field
+		raw       string
+	} `json:"-"`
+}
+
+func (r *AnyTemplateDefinitionUnionFooter) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// AnyTemplateDefinitionUnionHeader is an implicit subunion of
+// [AnyTemplateDefinitionUnion]. AnyTemplateDefinitionUnionHeader provides
+// convenient access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [AnyTemplateDefinitionUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfString]
+type AnyTemplateDefinitionUnionHeader struct {
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	// This field is from variant [TemplateHeader].
+	Template string `json:"template"`
+	// This field is from variant [TemplateHeader].
+	ExampleURL string `json:"example_url"`
+	// This field is from variant [TemplateHeader].
+	Location TemplateHeaderLocation `json:"location"`
+	// This field is from variant [TemplateHeader].
+	StaticResource bool `json:"static_resource"`
+	// This field is from variant [TemplateHeader].
+	Type string `json:"type"`
+	// This field is from variant [TemplateHeader].
+	Variables []TemplateVariable `json:"variables"`
+	JSON      struct {
+		OfString       respjson.Field
+		Template       respjson.Field
+		ExampleURL     respjson.Field
+		Location       respjson.Field
+		StaticResource respjson.Field
+		Type           respjson.Field
+		Variables      respjson.Field
+		raw            string
+	} `json:"-"`
+}
+
+func (r *AnyTemplateDefinitionUnionHeader) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this AnyTemplateDefinitionUnion to a
+// AnyTemplateDefinitionUnionParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// AnyTemplateDefinitionUnionParam.Overrides()
+func (r AnyTemplateDefinitionUnion) ToParam() AnyTemplateDefinitionUnionParam {
+	return param.Override[AnyTemplateDefinitionUnionParam](json.RawMessage(r.RawJSON()))
+}
+
+func AnyTemplateDefinitionParamOfTemplateDefinition(body TemplateBodyParam) AnyTemplateDefinitionUnionParam {
+	var variant TemplateDefinitionParam
+	variant.Body = body
+	return AnyTemplateDefinitionUnionParam{OfTemplateDefinition: &variant}
+}
+
+func AnyTemplateDefinitionParamOfStlMessage(body string, stlVersion StlDocumentStlVersion) AnyTemplateDefinitionUnionParam {
+	var variant StlDocumentParam
+	variant.Body = body
+	variant.StlVersion = stlVersion
+	return AnyTemplateDefinitionUnionParam{OfStlMessage: &variant}
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type AnyTemplateDefinitionUnionParam struct {
+	OfTemplateDefinition *TemplateDefinitionParam `json:",omitzero,inline"`
+	OfStlMessage         *StlDocumentParam        `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u AnyTemplateDefinitionUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfTemplateDefinition, u.OfStlMessage)
+}
+func (u *AnyTemplateDefinitionUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
 // Standard API response envelope for all v3 endpoints
 type APIResponseOfTemplatesList struct {
 	// A paginated list of templates.
@@ -3043,12 +3301,9 @@ type Template struct {
 	ContentFormat string `json:"content_format"`
 	// When the template was created
 	CreatedAt time.Time `json:"created_at" format:"date-time"`
-	// What the template sends, in the shape a create or an update takes, so a caller
-	// can read what the template says before it sends it. For a template written as
-	// content (STL), the document of the newest version some channel sends, null while
-	// none does. versions on GET /v3/templates/{id} has each version's, and says which
-	// one a channel sends.
-	Definition TemplateDefinitionUnion `json:"definition" api:"nullable"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnion `json:"definition" api:"nullable"`
 	// Whether the template is published and active
 	IsPublished bool `json:"is_published"`
 	// Template language code (e.g., en_US)
@@ -3108,225 +3363,6 @@ type Template struct {
 // Returns the unmodified JSON received from the API
 func (r Template) RawJSON() string { return r.JSON.raw }
 func (r *Template) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateDefinitionUnion contains all possible properties and values from
-// [TemplateDefinition], [StlDocument].
-//
-// Use the methods beginning with 'As' to cast the union to one of its variants.
-type TemplateDefinitionUnion struct {
-	// This field is a union of [TemplateBody], [string]
-	Body TemplateDefinitionUnionBody `json:"body"`
-	// This field is from variant [TemplateDefinition].
-	AuthenticationConfig AuthenticationConfig `json:"authenticationConfig"`
-	// This field is a union of [[]TemplateButton], [[]StlDocumentButton]
-	Buttons TemplateDefinitionUnionButtons `json:"buttons"`
-	// This field is from variant [TemplateDefinition].
-	DefinitionVersion string `json:"definitionVersion"`
-	// This field is a union of [TemplateFooter], [string]
-	Footer TemplateDefinitionUnionFooter `json:"footer"`
-	// This field is a union of [TemplateHeader], [string]
-	Header TemplateDefinitionUnionHeader `json:"header"`
-	// This field is from variant [StlDocument].
-	StlVersion StlDocumentStlVersion `json:"stlVersion"`
-	// This field is from variant [StlDocument].
-	Auth StlDocumentAuth `json:"auth"`
-	// This field is from variant [StlDocument].
-	Card StlDocumentCard `json:"card"`
-	// This field is from variant [StlDocument].
-	Carousel StlDocumentCarousel `json:"carousel"`
-	// This field is from variant [StlDocument].
-	Contact StlDocumentContact `json:"contact"`
-	// This field is from variant [StlDocument].
-	Format StlDocumentFormat `json:"format"`
-	// This field is from variant [StlDocument].
-	Link StlDocumentLink `json:"link"`
-	// This field is from variant [StlDocument].
-	List StlList `json:"list"`
-	// This field is from variant [StlDocument].
-	Location StlDocumentLocation `json:"location"`
-	// This field is from variant [StlDocument].
-	Media []StlDocumentMedia `json:"media"`
-	// This field is from variant [StlDocument].
-	Offer StlDocumentOffer `json:"offer"`
-	// This field is from variant [StlDocument].
-	Subject string `json:"subject"`
-	// This field is from variant [StlDocument].
-	Template StlTemplate `json:"template"`
-	JSON     struct {
-		Body                 respjson.Field
-		AuthenticationConfig respjson.Field
-		Buttons              respjson.Field
-		DefinitionVersion    respjson.Field
-		Footer               respjson.Field
-		Header               respjson.Field
-		StlVersion           respjson.Field
-		Auth                 respjson.Field
-		Card                 respjson.Field
-		Carousel             respjson.Field
-		Contact              respjson.Field
-		Format               respjson.Field
-		Link                 respjson.Field
-		List                 respjson.Field
-		Location             respjson.Field
-		Media                respjson.Field
-		Offer                respjson.Field
-		Subject              respjson.Field
-		Template             respjson.Field
-		raw                  string
-	} `json:"-"`
-}
-
-func (u TemplateDefinitionUnion) AsTemplateDefinition() (v TemplateDefinition) {
-	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
-	return
-}
-
-func (u TemplateDefinitionUnion) AsStlMessage() (v StlDocument) {
-	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
-	return
-}
-
-// Returns the unmodified JSON received from the API
-func (u TemplateDefinitionUnion) RawJSON() string { return u.JSON.raw }
-
-func (r *TemplateDefinitionUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateDefinitionUnionBody is an implicit subunion of
-// [TemplateDefinitionUnion]. TemplateDefinitionUnionBody provides convenient
-// access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateDefinitionUnionBody struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateBody].
-	Mms TemplateMmsBodyContent `json:"mms"`
-	// This field is from variant [TemplateBody].
-	MultiChannel TemplateBodyContent `json:"multiChannel"`
-	// This field is from variant [TemplateBody].
-	Rcs TemplateBodyContent `json:"rcs"`
-	// This field is from variant [TemplateBody].
-	SMS TemplateBodyContent `json:"sms"`
-	// This field is from variant [TemplateBody].
-	Whatsapp TemplateBodyContent `json:"whatsapp"`
-	JSON     struct {
-		OfString     respjson.Field
-		Mms          respjson.Field
-		MultiChannel respjson.Field
-		Rcs          respjson.Field
-		SMS          respjson.Field
-		Whatsapp     respjson.Field
-		raw          string
-	} `json:"-"`
-}
-
-func (r *TemplateDefinitionUnionBody) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateDefinitionUnionButtons is an implicit subunion of
-// [TemplateDefinitionUnion]. TemplateDefinitionUnionButtons provides convenient
-// access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfTemplateButtonArray OfStlDocumentButtons]
-type TemplateDefinitionUnionButtons struct {
-	// This field will be present if the value is a [[]TemplateButton] instead of an
-	// object.
-	OfTemplateButtonArray []TemplateButton `json:",inline"`
-	// This field will be present if the value is a [[]StlDocumentButton] instead of an
-	// object.
-	OfStlDocumentButtons []StlDocumentButton `json:",inline"`
-	JSON                 struct {
-		OfTemplateButtonArray respjson.Field
-		OfStlDocumentButtons  respjson.Field
-		raw                   string
-	} `json:"-"`
-}
-
-func (r *TemplateDefinitionUnionButtons) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateDefinitionUnionFooter is an implicit subunion of
-// [TemplateDefinitionUnion]. TemplateDefinitionUnionFooter provides convenient
-// access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateDefinitionUnionFooter struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateFooter].
-	Template string `json:"template"`
-	// This field is from variant [TemplateFooter].
-	Type string `json:"type"`
-	// This field is from variant [TemplateFooter].
-	Variables []TemplateVariable `json:"variables"`
-	JSON      struct {
-		OfString  respjson.Field
-		Template  respjson.Field
-		Type      respjson.Field
-		Variables respjson.Field
-		raw       string
-	} `json:"-"`
-}
-
-func (r *TemplateDefinitionUnionFooter) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateDefinitionUnionHeader is an implicit subunion of
-// [TemplateDefinitionUnion]. TemplateDefinitionUnionHeader provides convenient
-// access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateDefinitionUnionHeader struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateHeader].
-	Template string `json:"template"`
-	// This field is from variant [TemplateHeader].
-	ExampleURL string `json:"example_url"`
-	// This field is from variant [TemplateHeader].
-	Location TemplateHeaderLocation `json:"location"`
-	// This field is from variant [TemplateHeader].
-	StaticResource bool `json:"static_resource"`
-	// This field is from variant [TemplateHeader].
-	Type string `json:"type"`
-	// This field is from variant [TemplateHeader].
-	Variables []TemplateVariable `json:"variables"`
-	JSON      struct {
-		OfString       respjson.Field
-		Template       respjson.Field
-		ExampleURL     respjson.Field
-		Location       respjson.Field
-		StaticResource respjson.Field
-		Type           respjson.Field
-		Variables      respjson.Field
-		raw            string
-	} `json:"-"`
-}
-
-func (r *TemplateDefinitionUnionHeader) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -4122,12 +4158,9 @@ type TemplateListItem struct {
 	ContentFormat string `json:"content_format"`
 	// When the template was created
 	CreatedAt time.Time `json:"created_at" format:"date-time"`
-	// What the template sends, in the shape a create or an update takes, so a caller
-	// can read what the template says before it sends it. For a template written as
-	// content (STL), the document of the newest version some channel sends, null while
-	// none does. versions on GET /v3/templates/{id} has each version's, and says which
-	// one a channel sends.
-	Definition TemplateListItemDefinitionUnion `json:"definition" api:"nullable"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnion `json:"definition" api:"nullable"`
 	// Whether the template is published and active
 	IsPublished bool `json:"is_published"`
 	// Template language code (e.g., en_US)
@@ -4180,225 +4213,6 @@ type TemplateListItem struct {
 // Returns the unmodified JSON received from the API
 func (r TemplateListItem) RawJSON() string { return r.JSON.raw }
 func (r *TemplateListItem) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateListItemDefinitionUnion contains all possible properties and values from
-// [TemplateDefinition], [StlDocument].
-//
-// Use the methods beginning with 'As' to cast the union to one of its variants.
-type TemplateListItemDefinitionUnion struct {
-	// This field is a union of [TemplateBody], [string]
-	Body TemplateListItemDefinitionUnionBody `json:"body"`
-	// This field is from variant [TemplateDefinition].
-	AuthenticationConfig AuthenticationConfig `json:"authenticationConfig"`
-	// This field is a union of [[]TemplateButton], [[]StlDocumentButton]
-	Buttons TemplateListItemDefinitionUnionButtons `json:"buttons"`
-	// This field is from variant [TemplateDefinition].
-	DefinitionVersion string `json:"definitionVersion"`
-	// This field is a union of [TemplateFooter], [string]
-	Footer TemplateListItemDefinitionUnionFooter `json:"footer"`
-	// This field is a union of [TemplateHeader], [string]
-	Header TemplateListItemDefinitionUnionHeader `json:"header"`
-	// This field is from variant [StlDocument].
-	StlVersion StlDocumentStlVersion `json:"stlVersion"`
-	// This field is from variant [StlDocument].
-	Auth StlDocumentAuth `json:"auth"`
-	// This field is from variant [StlDocument].
-	Card StlDocumentCard `json:"card"`
-	// This field is from variant [StlDocument].
-	Carousel StlDocumentCarousel `json:"carousel"`
-	// This field is from variant [StlDocument].
-	Contact StlDocumentContact `json:"contact"`
-	// This field is from variant [StlDocument].
-	Format StlDocumentFormat `json:"format"`
-	// This field is from variant [StlDocument].
-	Link StlDocumentLink `json:"link"`
-	// This field is from variant [StlDocument].
-	List StlList `json:"list"`
-	// This field is from variant [StlDocument].
-	Location StlDocumentLocation `json:"location"`
-	// This field is from variant [StlDocument].
-	Media []StlDocumentMedia `json:"media"`
-	// This field is from variant [StlDocument].
-	Offer StlDocumentOffer `json:"offer"`
-	// This field is from variant [StlDocument].
-	Subject string `json:"subject"`
-	// This field is from variant [StlDocument].
-	Template StlTemplate `json:"template"`
-	JSON     struct {
-		Body                 respjson.Field
-		AuthenticationConfig respjson.Field
-		Buttons              respjson.Field
-		DefinitionVersion    respjson.Field
-		Footer               respjson.Field
-		Header               respjson.Field
-		StlVersion           respjson.Field
-		Auth                 respjson.Field
-		Card                 respjson.Field
-		Carousel             respjson.Field
-		Contact              respjson.Field
-		Format               respjson.Field
-		Link                 respjson.Field
-		List                 respjson.Field
-		Location             respjson.Field
-		Media                respjson.Field
-		Offer                respjson.Field
-		Subject              respjson.Field
-		Template             respjson.Field
-		raw                  string
-	} `json:"-"`
-}
-
-func (u TemplateListItemDefinitionUnion) AsTemplateDefinition() (v TemplateDefinition) {
-	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
-	return
-}
-
-func (u TemplateListItemDefinitionUnion) AsStlMessage() (v StlDocument) {
-	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
-	return
-}
-
-// Returns the unmodified JSON received from the API
-func (u TemplateListItemDefinitionUnion) RawJSON() string { return u.JSON.raw }
-
-func (r *TemplateListItemDefinitionUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateListItemDefinitionUnionBody is an implicit subunion of
-// [TemplateListItemDefinitionUnion]. TemplateListItemDefinitionUnionBody provides
-// convenient access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateListItemDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateListItemDefinitionUnionBody struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateBody].
-	Mms TemplateMmsBodyContent `json:"mms"`
-	// This field is from variant [TemplateBody].
-	MultiChannel TemplateBodyContent `json:"multiChannel"`
-	// This field is from variant [TemplateBody].
-	Rcs TemplateBodyContent `json:"rcs"`
-	// This field is from variant [TemplateBody].
-	SMS TemplateBodyContent `json:"sms"`
-	// This field is from variant [TemplateBody].
-	Whatsapp TemplateBodyContent `json:"whatsapp"`
-	JSON     struct {
-		OfString     respjson.Field
-		Mms          respjson.Field
-		MultiChannel respjson.Field
-		Rcs          respjson.Field
-		SMS          respjson.Field
-		Whatsapp     respjson.Field
-		raw          string
-	} `json:"-"`
-}
-
-func (r *TemplateListItemDefinitionUnionBody) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateListItemDefinitionUnionButtons is an implicit subunion of
-// [TemplateListItemDefinitionUnion]. TemplateListItemDefinitionUnionButtons
-// provides convenient access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateListItemDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfTemplateButtonArray OfStlDocumentButtons]
-type TemplateListItemDefinitionUnionButtons struct {
-	// This field will be present if the value is a [[]TemplateButton] instead of an
-	// object.
-	OfTemplateButtonArray []TemplateButton `json:",inline"`
-	// This field will be present if the value is a [[]StlDocumentButton] instead of an
-	// object.
-	OfStlDocumentButtons []StlDocumentButton `json:",inline"`
-	JSON                 struct {
-		OfTemplateButtonArray respjson.Field
-		OfStlDocumentButtons  respjson.Field
-		raw                   string
-	} `json:"-"`
-}
-
-func (r *TemplateListItemDefinitionUnionButtons) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateListItemDefinitionUnionFooter is an implicit subunion of
-// [TemplateListItemDefinitionUnion]. TemplateListItemDefinitionUnionFooter
-// provides convenient access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateListItemDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateListItemDefinitionUnionFooter struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateFooter].
-	Template string `json:"template"`
-	// This field is from variant [TemplateFooter].
-	Type string `json:"type"`
-	// This field is from variant [TemplateFooter].
-	Variables []TemplateVariable `json:"variables"`
-	JSON      struct {
-		OfString  respjson.Field
-		Template  respjson.Field
-		Type      respjson.Field
-		Variables respjson.Field
-		raw       string
-	} `json:"-"`
-}
-
-func (r *TemplateListItemDefinitionUnionFooter) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateListItemDefinitionUnionHeader is an implicit subunion of
-// [TemplateListItemDefinitionUnion]. TemplateListItemDefinitionUnionHeader
-// provides convenient access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateListItemDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateListItemDefinitionUnionHeader struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateHeader].
-	Template string `json:"template"`
-	// This field is from variant [TemplateHeader].
-	ExampleURL string `json:"example_url"`
-	// This field is from variant [TemplateHeader].
-	Location TemplateHeaderLocation `json:"location"`
-	// This field is from variant [TemplateHeader].
-	StaticResource bool `json:"static_resource"`
-	// This field is from variant [TemplateHeader].
-	Type string `json:"type"`
-	// This field is from variant [TemplateHeader].
-	Variables []TemplateVariable `json:"variables"`
-	JSON      struct {
-		OfString       respjson.Field
-		Template       respjson.Field
-		ExampleURL     respjson.Field
-		Location       respjson.Field
-		StaticResource respjson.Field
-		Type           respjson.Field
-		Variables      respjson.Field
-		raw            string
-	} `json:"-"`
-}
-
-func (r *TemplateListItemDefinitionUnionHeader) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -4692,13 +4506,14 @@ type TemplateVersion struct {
 	// For a template written as content (STL): the content of the channels that have
 	// their own, by channel. A channel not listed uses definition. Omitted when there
 	// is none.
-	ChannelDefinitions map[string]TemplateVersionChannelDefinitionUnion `json:"channel_definitions" api:"nullable"`
+	ChannelDefinitions map[string]AnyTemplateDefinitionUnion `json:"channel_definitions" api:"nullable"`
 	// The review on each channel, in canonical order: sms, whatsapp, rcs, mms. A
 	// channel whose content did not change is not reviewed again and stays on its
 	// older version, which is listed too.
 	Channels []TemplateVersionChannel `json:"channels"`
-	// The version's content
-	Definition TemplateVersionDefinitionUnion `json:"definition" api:"nullable"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnion `json:"definition" api:"nullable"`
 	// DRAFT for an edit not submitted yet, PENDING while it is in review, APPROVED
 	// once at least one channel approved it, REJECTED when no channel approved it or
 	// is reviewing it, or SUPERSEDED when a newer version replaced it before it was
@@ -4725,448 +4540,6 @@ type TemplateVersion struct {
 // Returns the unmodified JSON received from the API
 func (r TemplateVersion) RawJSON() string { return r.JSON.raw }
 func (r *TemplateVersion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionChannelDefinitionUnion contains all possible properties and
-// values from [TemplateDefinition], [StlDocument].
-//
-// Use the methods beginning with 'As' to cast the union to one of its variants.
-type TemplateVersionChannelDefinitionUnion struct {
-	// This field is a union of [TemplateBody], [string]
-	Body TemplateVersionChannelDefinitionUnionBody `json:"body"`
-	// This field is from variant [TemplateDefinition].
-	AuthenticationConfig AuthenticationConfig `json:"authenticationConfig"`
-	// This field is a union of [[]TemplateButton], [[]StlDocumentButton]
-	Buttons TemplateVersionChannelDefinitionUnionButtons `json:"buttons"`
-	// This field is from variant [TemplateDefinition].
-	DefinitionVersion string `json:"definitionVersion"`
-	// This field is a union of [TemplateFooter], [string]
-	Footer TemplateVersionChannelDefinitionUnionFooter `json:"footer"`
-	// This field is a union of [TemplateHeader], [string]
-	Header TemplateVersionChannelDefinitionUnionHeader `json:"header"`
-	// This field is from variant [StlDocument].
-	StlVersion StlDocumentStlVersion `json:"stlVersion"`
-	// This field is from variant [StlDocument].
-	Auth StlDocumentAuth `json:"auth"`
-	// This field is from variant [StlDocument].
-	Card StlDocumentCard `json:"card"`
-	// This field is from variant [StlDocument].
-	Carousel StlDocumentCarousel `json:"carousel"`
-	// This field is from variant [StlDocument].
-	Contact StlDocumentContact `json:"contact"`
-	// This field is from variant [StlDocument].
-	Format StlDocumentFormat `json:"format"`
-	// This field is from variant [StlDocument].
-	Link StlDocumentLink `json:"link"`
-	// This field is from variant [StlDocument].
-	List StlList `json:"list"`
-	// This field is from variant [StlDocument].
-	Location StlDocumentLocation `json:"location"`
-	// This field is from variant [StlDocument].
-	Media []StlDocumentMedia `json:"media"`
-	// This field is from variant [StlDocument].
-	Offer StlDocumentOffer `json:"offer"`
-	// This field is from variant [StlDocument].
-	Subject string `json:"subject"`
-	// This field is from variant [StlDocument].
-	Template StlTemplate `json:"template"`
-	JSON     struct {
-		Body                 respjson.Field
-		AuthenticationConfig respjson.Field
-		Buttons              respjson.Field
-		DefinitionVersion    respjson.Field
-		Footer               respjson.Field
-		Header               respjson.Field
-		StlVersion           respjson.Field
-		Auth                 respjson.Field
-		Card                 respjson.Field
-		Carousel             respjson.Field
-		Contact              respjson.Field
-		Format               respjson.Field
-		Link                 respjson.Field
-		List                 respjson.Field
-		Location             respjson.Field
-		Media                respjson.Field
-		Offer                respjson.Field
-		Subject              respjson.Field
-		Template             respjson.Field
-		raw                  string
-	} `json:"-"`
-}
-
-func (u TemplateVersionChannelDefinitionUnion) AsTemplateDefinition() (v TemplateDefinition) {
-	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
-	return
-}
-
-func (u TemplateVersionChannelDefinitionUnion) AsStlMessage() (v StlDocument) {
-	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
-	return
-}
-
-// Returns the unmodified JSON received from the API
-func (u TemplateVersionChannelDefinitionUnion) RawJSON() string { return u.JSON.raw }
-
-func (r *TemplateVersionChannelDefinitionUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionChannelDefinitionUnionBody is an implicit subunion of
-// [TemplateVersionChannelDefinitionUnion].
-// TemplateVersionChannelDefinitionUnionBody provides convenient access to the
-// sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateVersionChannelDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateVersionChannelDefinitionUnionBody struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateBody].
-	Mms TemplateMmsBodyContent `json:"mms"`
-	// This field is from variant [TemplateBody].
-	MultiChannel TemplateBodyContent `json:"multiChannel"`
-	// This field is from variant [TemplateBody].
-	Rcs TemplateBodyContent `json:"rcs"`
-	// This field is from variant [TemplateBody].
-	SMS TemplateBodyContent `json:"sms"`
-	// This field is from variant [TemplateBody].
-	Whatsapp TemplateBodyContent `json:"whatsapp"`
-	JSON     struct {
-		OfString     respjson.Field
-		Mms          respjson.Field
-		MultiChannel respjson.Field
-		Rcs          respjson.Field
-		SMS          respjson.Field
-		Whatsapp     respjson.Field
-		raw          string
-	} `json:"-"`
-}
-
-func (r *TemplateVersionChannelDefinitionUnionBody) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionChannelDefinitionUnionButtons is an implicit subunion of
-// [TemplateVersionChannelDefinitionUnion].
-// TemplateVersionChannelDefinitionUnionButtons provides convenient access to the
-// sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateVersionChannelDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfTemplateButtonArray OfStlDocumentButtons]
-type TemplateVersionChannelDefinitionUnionButtons struct {
-	// This field will be present if the value is a [[]TemplateButton] instead of an
-	// object.
-	OfTemplateButtonArray []TemplateButton `json:",inline"`
-	// This field will be present if the value is a [[]StlDocumentButton] instead of an
-	// object.
-	OfStlDocumentButtons []StlDocumentButton `json:",inline"`
-	JSON                 struct {
-		OfTemplateButtonArray respjson.Field
-		OfStlDocumentButtons  respjson.Field
-		raw                   string
-	} `json:"-"`
-}
-
-func (r *TemplateVersionChannelDefinitionUnionButtons) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionChannelDefinitionUnionFooter is an implicit subunion of
-// [TemplateVersionChannelDefinitionUnion].
-// TemplateVersionChannelDefinitionUnionFooter provides convenient access to the
-// sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateVersionChannelDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateVersionChannelDefinitionUnionFooter struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateFooter].
-	Template string `json:"template"`
-	// This field is from variant [TemplateFooter].
-	Type string `json:"type"`
-	// This field is from variant [TemplateFooter].
-	Variables []TemplateVariable `json:"variables"`
-	JSON      struct {
-		OfString  respjson.Field
-		Template  respjson.Field
-		Type      respjson.Field
-		Variables respjson.Field
-		raw       string
-	} `json:"-"`
-}
-
-func (r *TemplateVersionChannelDefinitionUnionFooter) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionChannelDefinitionUnionHeader is an implicit subunion of
-// [TemplateVersionChannelDefinitionUnion].
-// TemplateVersionChannelDefinitionUnionHeader provides convenient access to the
-// sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateVersionChannelDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateVersionChannelDefinitionUnionHeader struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateHeader].
-	Template string `json:"template"`
-	// This field is from variant [TemplateHeader].
-	ExampleURL string `json:"example_url"`
-	// This field is from variant [TemplateHeader].
-	Location TemplateHeaderLocation `json:"location"`
-	// This field is from variant [TemplateHeader].
-	StaticResource bool `json:"static_resource"`
-	// This field is from variant [TemplateHeader].
-	Type string `json:"type"`
-	// This field is from variant [TemplateHeader].
-	Variables []TemplateVariable `json:"variables"`
-	JSON      struct {
-		OfString       respjson.Field
-		Template       respjson.Field
-		ExampleURL     respjson.Field
-		Location       respjson.Field
-		StaticResource respjson.Field
-		Type           respjson.Field
-		Variables      respjson.Field
-		raw            string
-	} `json:"-"`
-}
-
-func (r *TemplateVersionChannelDefinitionUnionHeader) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionDefinitionUnion contains all possible properties and values from
-// [TemplateDefinition], [StlDocument].
-//
-// Use the methods beginning with 'As' to cast the union to one of its variants.
-type TemplateVersionDefinitionUnion struct {
-	// This field is a union of [TemplateBody], [string]
-	Body TemplateVersionDefinitionUnionBody `json:"body"`
-	// This field is from variant [TemplateDefinition].
-	AuthenticationConfig AuthenticationConfig `json:"authenticationConfig"`
-	// This field is a union of [[]TemplateButton], [[]StlDocumentButton]
-	Buttons TemplateVersionDefinitionUnionButtons `json:"buttons"`
-	// This field is from variant [TemplateDefinition].
-	DefinitionVersion string `json:"definitionVersion"`
-	// This field is a union of [TemplateFooter], [string]
-	Footer TemplateVersionDefinitionUnionFooter `json:"footer"`
-	// This field is a union of [TemplateHeader], [string]
-	Header TemplateVersionDefinitionUnionHeader `json:"header"`
-	// This field is from variant [StlDocument].
-	StlVersion StlDocumentStlVersion `json:"stlVersion"`
-	// This field is from variant [StlDocument].
-	Auth StlDocumentAuth `json:"auth"`
-	// This field is from variant [StlDocument].
-	Card StlDocumentCard `json:"card"`
-	// This field is from variant [StlDocument].
-	Carousel StlDocumentCarousel `json:"carousel"`
-	// This field is from variant [StlDocument].
-	Contact StlDocumentContact `json:"contact"`
-	// This field is from variant [StlDocument].
-	Format StlDocumentFormat `json:"format"`
-	// This field is from variant [StlDocument].
-	Link StlDocumentLink `json:"link"`
-	// This field is from variant [StlDocument].
-	List StlList `json:"list"`
-	// This field is from variant [StlDocument].
-	Location StlDocumentLocation `json:"location"`
-	// This field is from variant [StlDocument].
-	Media []StlDocumentMedia `json:"media"`
-	// This field is from variant [StlDocument].
-	Offer StlDocumentOffer `json:"offer"`
-	// This field is from variant [StlDocument].
-	Subject string `json:"subject"`
-	// This field is from variant [StlDocument].
-	Template StlTemplate `json:"template"`
-	JSON     struct {
-		Body                 respjson.Field
-		AuthenticationConfig respjson.Field
-		Buttons              respjson.Field
-		DefinitionVersion    respjson.Field
-		Footer               respjson.Field
-		Header               respjson.Field
-		StlVersion           respjson.Field
-		Auth                 respjson.Field
-		Card                 respjson.Field
-		Carousel             respjson.Field
-		Contact              respjson.Field
-		Format               respjson.Field
-		Link                 respjson.Field
-		List                 respjson.Field
-		Location             respjson.Field
-		Media                respjson.Field
-		Offer                respjson.Field
-		Subject              respjson.Field
-		Template             respjson.Field
-		raw                  string
-	} `json:"-"`
-}
-
-func (u TemplateVersionDefinitionUnion) AsTemplateDefinition() (v TemplateDefinition) {
-	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
-	return
-}
-
-func (u TemplateVersionDefinitionUnion) AsStlMessage() (v StlDocument) {
-	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
-	return
-}
-
-// Returns the unmodified JSON received from the API
-func (u TemplateVersionDefinitionUnion) RawJSON() string { return u.JSON.raw }
-
-func (r *TemplateVersionDefinitionUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionDefinitionUnionBody is an implicit subunion of
-// [TemplateVersionDefinitionUnion]. TemplateVersionDefinitionUnionBody provides
-// convenient access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateVersionDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateVersionDefinitionUnionBody struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateBody].
-	Mms TemplateMmsBodyContent `json:"mms"`
-	// This field is from variant [TemplateBody].
-	MultiChannel TemplateBodyContent `json:"multiChannel"`
-	// This field is from variant [TemplateBody].
-	Rcs TemplateBodyContent `json:"rcs"`
-	// This field is from variant [TemplateBody].
-	SMS TemplateBodyContent `json:"sms"`
-	// This field is from variant [TemplateBody].
-	Whatsapp TemplateBodyContent `json:"whatsapp"`
-	JSON     struct {
-		OfString     respjson.Field
-		Mms          respjson.Field
-		MultiChannel respjson.Field
-		Rcs          respjson.Field
-		SMS          respjson.Field
-		Whatsapp     respjson.Field
-		raw          string
-	} `json:"-"`
-}
-
-func (r *TemplateVersionDefinitionUnionBody) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionDefinitionUnionButtons is an implicit subunion of
-// [TemplateVersionDefinitionUnion]. TemplateVersionDefinitionUnionButtons provides
-// convenient access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateVersionDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfTemplateButtonArray OfStlDocumentButtons]
-type TemplateVersionDefinitionUnionButtons struct {
-	// This field will be present if the value is a [[]TemplateButton] instead of an
-	// object.
-	OfTemplateButtonArray []TemplateButton `json:",inline"`
-	// This field will be present if the value is a [[]StlDocumentButton] instead of an
-	// object.
-	OfStlDocumentButtons []StlDocumentButton `json:",inline"`
-	JSON                 struct {
-		OfTemplateButtonArray respjson.Field
-		OfStlDocumentButtons  respjson.Field
-		raw                   string
-	} `json:"-"`
-}
-
-func (r *TemplateVersionDefinitionUnionButtons) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionDefinitionUnionFooter is an implicit subunion of
-// [TemplateVersionDefinitionUnion]. TemplateVersionDefinitionUnionFooter provides
-// convenient access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateVersionDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateVersionDefinitionUnionFooter struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateFooter].
-	Template string `json:"template"`
-	// This field is from variant [TemplateFooter].
-	Type string `json:"type"`
-	// This field is from variant [TemplateFooter].
-	Variables []TemplateVariable `json:"variables"`
-	JSON      struct {
-		OfString  respjson.Field
-		Template  respjson.Field
-		Type      respjson.Field
-		Variables respjson.Field
-		raw       string
-	} `json:"-"`
-}
-
-func (r *TemplateVersionDefinitionUnionFooter) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// TemplateVersionDefinitionUnionHeader is an implicit subunion of
-// [TemplateVersionDefinitionUnion]. TemplateVersionDefinitionUnionHeader provides
-// convenient access to the sub-properties of the union.
-//
-// For type safety it is recommended to directly use a variant of the
-// [TemplateVersionDefinitionUnion].
-//
-// If the underlying value is not a json object, one of the following properties
-// will be valid: OfString]
-type TemplateVersionDefinitionUnionHeader struct {
-	// This field will be present if the value is a [string] instead of an object.
-	OfString string `json:",inline"`
-	// This field is from variant [TemplateHeader].
-	Template string `json:"template"`
-	// This field is from variant [TemplateHeader].
-	ExampleURL string `json:"example_url"`
-	// This field is from variant [TemplateHeader].
-	Location TemplateHeaderLocation `json:"location"`
-	// This field is from variant [TemplateHeader].
-	StaticResource bool `json:"static_resource"`
-	// This field is from variant [TemplateHeader].
-	Type string `json:"type"`
-	// This field is from variant [TemplateHeader].
-	Variables []TemplateVariable `json:"variables"`
-	JSON      struct {
-		OfString       respjson.Field
-		Template       respjson.Field
-		ExampleURL     respjson.Field
-		Location       respjson.Field
-		StaticResource respjson.Field
-		Type           respjson.Field
-		Variables      respjson.Field
-		raw            string
-	} `json:"-"`
-}
-
-func (r *TemplateVersionDefinitionUnionHeader) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -5253,10 +4626,9 @@ type TemplateNewParams struct {
 	// by channel name (for example sms). Only with an STL definition; a null value
 	// gives that channel nothing of its own.
 	ChannelDefinitions map[string]any `json:"channel_definitions,omitzero"`
-	// A legacy definition, or an STL document (an object with `stlVersion`, see
-	// stl.schema.json). Legacy definitions are deprecated and stop being accepted on 1
-	// March 2027; write templates as STL (an object with `stlVersion`).
-	Definition TemplateNewParamsDefinitionUnion `json:"definition,omitzero"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnionParam `json:"definition,omitzero"`
 	paramObj
 }
 
@@ -5266,22 +4638,6 @@ func (r TemplateNewParams) MarshalJSON() (data []byte, err error) {
 }
 func (r *TemplateNewParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
-}
-
-// Only one field can be non-zero.
-//
-// Use [param.IsOmitted] to confirm if a field is set.
-type TemplateNewParamsDefinitionUnion struct {
-	OfTemplateDefinition *TemplateDefinitionParam `json:",omitzero,inline"`
-	OfStlMessage         *StlDocumentParam        `json:",omitzero,inline"`
-	paramUnion
-}
-
-func (u TemplateNewParamsDefinitionUnion) MarshalJSON() ([]byte, error) {
-	return param.MarshalUnion(u, u.OfTemplateDefinition, u.OfStlMessage)
-}
-func (u *TemplateNewParamsDefinitionUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, u)
 }
 
 type TemplateGetParams struct {
@@ -5321,11 +4677,9 @@ type TemplateUpdateParams struct {
 	// by channel name (for example sms). STL templates only; a null value takes that
 	// channel's own document away.
 	ChannelDefinitions map[string]any `json:"channel_definitions,omitzero"`
-	// A legacy definition (header, body, footer, buttons), or an STL document (an
-	// object with `stlVersion`, see stl.schema.json). An STL document is accepted on
-	// an STL template only. Legacy definitions are deprecated and stop being accepted
-	// on 1 March 2027; write templates as STL (an object with `stlVersion`).
-	Definition TemplateUpdateParamsDefinitionUnion `json:"definition,omitzero"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnionParam `json:"definition,omitzero"`
 	paramObj
 }
 
@@ -5335,22 +4689,6 @@ func (r TemplateUpdateParams) MarshalJSON() (data []byte, err error) {
 }
 func (r *TemplateUpdateParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
-}
-
-// Only one field can be non-zero.
-//
-// Use [param.IsOmitted] to confirm if a field is set.
-type TemplateUpdateParamsDefinitionUnion struct {
-	OfTemplateDefinition *TemplateDefinitionParam `json:",omitzero,inline"`
-	OfStlMessage         *StlDocumentParam        `json:",omitzero,inline"`
-	paramUnion
-}
-
-func (u TemplateUpdateParamsDefinitionUnion) MarshalJSON() ([]byte, error) {
-	return param.MarshalUnion(u, u.OfTemplateDefinition, u.OfStlMessage)
-}
-func (u *TemplateUpdateParamsDefinitionUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, u)
 }
 
 type TemplateListParams struct {

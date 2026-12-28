@@ -34,7 +34,7 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 			"foo": map[string]any{},
 		},
 		CreationSource: param.Null[string](),
-		Definition: sentdm.TemplateNewParamsDefinitionUnion{
+		Definition: sentdm.AnyTemplateDefinitionUnionParam{
 			OfTemplateDefinition: &sentdm.TemplateDefinitionParam{
 				Body: sentdm.TemplateBodyParam{
 					Mms: sentdm.TemplateMmsBodyContentParam{
@@ -298,7 +298,7 @@ func TestTemplateUpdateWithOptionalParams(t *testing.T) {
 			ChannelDefinitions: map[string]any{
 				"foo": map[string]any{},
 			},
-			Definition: sentdm.TemplateUpdateParamsDefinitionUnion{
+			Definition: sentdm.AnyTemplateDefinitionUnionParam{
 				OfTemplateDefinition: &sentdm.TemplateDefinitionParam{
 					Body: sentdm.TemplateBodyParam{
 						Mms: sentdm.TemplateMmsBodyContentParam{
