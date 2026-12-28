@@ -419,7 +419,7 @@ type StlDocument struct {
 	// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
 	// free-form channels read only its variables. Leave it out for a free-form
 	// message.
-	Template StlDocumentTemplate `json:"template"`
+	Template StlTemplate `json:"template"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Body        respjson.Field
@@ -1629,76 +1629,6 @@ func (r *StlDocumentOffer) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Aliases: Message template, Templates. Group: Approved templates and free-form
-// messages. Usage: Map it to the channel's template object where one exists
-// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
-// free-form channels read only its variables. Leave it out for a free-form
-// message.
-type StlDocumentTemplate struct {
-	// Aliases: Template category. Group: Approved templates and free-form messages.
-	// Usage: Map it to the template category for review, and check category-only
-	// features against it (a carousel is marketing only; a location header is utility
-	// and marketing only). Drop it on free-form channels.
-	//
-	// Any of "marketing", "utility", "authentication".
-	Category string `json:"category"`
-	// Aliases: Template name. Group: Approved templates and free-form messages. Usage:
-	// Map it to the template name when submitting for approval. Not used on free-form
-	// channels; drop it there.
-	Name string `json:"name"`
-	// Aliases: Variables. Group: Approved templates and free-form messages. Usage:
-	// Read it to find each {{name}} in the text and its example value; send the
-	// examples for template review and fill the real values at send time. Keep it on
-	// every channel that sends personalized text.
-	Variables map[string]StlDocumentTemplateVariable `json:"variables"`
-	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
-	JSON struct {
-		Category    respjson.Field
-		Name        respjson.Field
-		Variables   respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
-	} `json:"-"`
-}
-
-// Returns the unmodified JSON received from the API
-func (r StlDocumentTemplate) RawJSON() string { return r.JSON.raw }
-func (r *StlDocumentTemplate) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-type StlDocumentTemplateVariable struct {
-	// Aliases: Sample value. Group: Approved templates and free-form messages. Usage:
-	// Send it as the variable's sample for template review, and show it in previews.
-	// Not needed on free-form channels.
-	Example string `json:"example" api:"required"`
-	// Aliases: Fallback value, Saved value. Group: Approved templates and free-form
-	// messages. Usage: Fill the variable with it when a send gives no value, so the
-	// variable is optional; a send that gives one overrides it. Leave it out to make
-	// every send give a value.
-	Default string `json:"default"`
-	// Aliases: Format, Validation, Regex. Group: Approved templates and free-form
-	// messages. Usage: Refuse a send whose value for the variable does not match this
-	// regular expression, which is not anchored: write ^ and $ to match the whole
-	// value. The example and the default must match it. Only for a variable standing
-	// for text; a file's address, a coordinate or a date-time has its own format.
-	Pattern string `json:"pattern"`
-	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
-	JSON struct {
-		Example     respjson.Field
-		Default     respjson.Field
-		Pattern     respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
-	} `json:"-"`
-}
-
-// Returns the unmodified JSON received from the API
-func (r StlDocumentTemplateVariable) RawJSON() string { return r.JSON.raw }
-func (r *StlDocumentTemplateVariable) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
 // One message written in STL. Shared properties work on every channel that has the
 // feature; x\_<channel> blocks hold features only one channel has. Channel limits
 // live in the descriptions, not in the shared properties, because they differ per
@@ -1782,7 +1712,7 @@ type StlDocumentParam struct {
 	// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
 	// free-form channels read only its variables. Leave it out for a free-form
 	// message.
-	Template StlDocumentTemplateParam `json:"template,omitzero"`
+	Template StlTemplateParam `json:"template,omitzero"`
 	paramObj
 }
 
@@ -2746,73 +2676,6 @@ func (r *StlDocumentOfferParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Aliases: Message template, Templates. Group: Approved templates and free-form
-// messages. Usage: Map it to the channel's template object where one exists
-// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
-// free-form channels read only its variables. Leave it out for a free-form
-// message.
-type StlDocumentTemplateParam struct {
-	// Aliases: Template name. Group: Approved templates and free-form messages. Usage:
-	// Map it to the template name when submitting for approval. Not used on free-form
-	// channels; drop it there.
-	Name param.Opt[string] `json:"name,omitzero"`
-	// Aliases: Template category. Group: Approved templates and free-form messages.
-	// Usage: Map it to the template category for review, and check category-only
-	// features against it (a carousel is marketing only; a location header is utility
-	// and marketing only). Drop it on free-form channels.
-	//
-	// Any of "marketing", "utility", "authentication".
-	Category string `json:"category,omitzero"`
-	// Aliases: Variables. Group: Approved templates and free-form messages. Usage:
-	// Read it to find each {{name}} in the text and its example value; send the
-	// examples for template review and fill the real values at send time. Keep it on
-	// every channel that sends personalized text.
-	Variables map[string]StlDocumentTemplateVariableParam `json:"variables,omitzero"`
-	paramObj
-}
-
-func (r StlDocumentTemplateParam) MarshalJSON() (data []byte, err error) {
-	type shadow StlDocumentTemplateParam
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *StlDocumentTemplateParam) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-func init() {
-	apijson.RegisterFieldValidator[StlDocumentTemplateParam](
-		"category", "marketing", "utility", "authentication",
-	)
-}
-
-// The property Example is required.
-type StlDocumentTemplateVariableParam struct {
-	// Aliases: Sample value. Group: Approved templates and free-form messages. Usage:
-	// Send it as the variable's sample for template review, and show it in previews.
-	// Not needed on free-form channels.
-	Example string `json:"example" api:"required"`
-	// Aliases: Fallback value, Saved value. Group: Approved templates and free-form
-	// messages. Usage: Fill the variable with it when a send gives no value, so the
-	// variable is optional; a send that gives one overrides it. Leave it out to make
-	// every send give a value.
-	Default param.Opt[string] `json:"default,omitzero"`
-	// Aliases: Format, Validation, Regex. Group: Approved templates and free-form
-	// messages. Usage: Refuse a send whose value for the variable does not match this
-	// regular expression, which is not anchored: write ^ and $ to match the whole
-	// value. The example and the default must match it. Only for a variable standing
-	// for text; a file's address, a coordinate or a date-time has its own format.
-	Pattern param.Opt[string] `json:"pattern,omitzero"`
-	paramObj
-}
-
-func (r StlDocumentTemplateVariableParam) MarshalJSON() (data []byte, err error) {
-	type shadow StlDocumentTemplateVariableParam
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *StlDocumentTemplateVariableParam) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
 // Aliases: List message, List picker. Group: Lists and pickers. Usage: Map it to
 // the Viber list message or the Apple list picker; the body is the list's prompt.
 // Let the recipient pick from a menu; elsewhere a good candidate to simplify into
@@ -2980,6 +2843,158 @@ func (r *StlListSectionItemParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Aliases: Message template, Templates. Group: Approved templates and free-form
+// messages. Usage: Map it to the channel's template object where one exists
+// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
+// free-form channels read only its variables. Leave it out for a free-form
+// message.
+type StlTemplate struct {
+	// Aliases: Template category. Group: Approved templates and free-form messages.
+	// Usage: Map it to the template category for review, and check category-only
+	// features against it (a carousel is marketing only; a location header is utility
+	// and marketing only). Drop it on free-form channels.
+	//
+	// Any of "marketing", "utility", "authentication".
+	Category StlTemplateCategory `json:"category"`
+	// Aliases: Template name. Group: Approved templates and free-form messages. Usage:
+	// Map it to the template name when submitting for approval. Not used on free-form
+	// channels; drop it there.
+	Name string `json:"name"`
+	// Aliases: Variables. Group: Approved templates and free-form messages. Usage:
+	// Read it to find each {{name}} in the text and its example value; send the
+	// examples for template review and fill the real values at send time. Keep it on
+	// every channel that sends personalized text.
+	Variables map[string]StlTemplateVariable `json:"variables"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Category    respjson.Field
+		Name        respjson.Field
+		Variables   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlTemplate) RawJSON() string { return r.JSON.raw }
+func (r *StlTemplate) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this StlTemplate to a StlTemplateParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// StlTemplateParam.Overrides()
+func (r StlTemplate) ToParam() StlTemplateParam {
+	return param.Override[StlTemplateParam](json.RawMessage(r.RawJSON()))
+}
+
+// Aliases: Template category. Group: Approved templates and free-form messages.
+// Usage: Map it to the template category for review, and check category-only
+// features against it (a carousel is marketing only; a location header is utility
+// and marketing only). Drop it on free-form channels.
+type StlTemplateCategory string
+
+const (
+	StlTemplateCategoryMarketing      StlTemplateCategory = "marketing"
+	StlTemplateCategoryUtility        StlTemplateCategory = "utility"
+	StlTemplateCategoryAuthentication StlTemplateCategory = "authentication"
+)
+
+type StlTemplateVariable struct {
+	// Aliases: Sample value. Group: Approved templates and free-form messages. Usage:
+	// Send it as the variable's sample for template review, and show it in previews.
+	// Not needed on free-form channels.
+	Example string `json:"example" api:"required"`
+	// Aliases: Fallback value, Saved value. Group: Approved templates and free-form
+	// messages. Usage: Fill the variable with it when a send gives no value, so the
+	// variable is optional; a send that gives one overrides it. Leave it out to make
+	// every send give a value.
+	Default string `json:"default"`
+	// Aliases: Format, Validation, Regex. Group: Approved templates and free-form
+	// messages. Usage: Refuse a send whose value for the variable does not match this
+	// regular expression, which is not anchored: write ^ and $ to match the whole
+	// value. The example and the default must match it. Only for a variable standing
+	// for text; a file's address, a coordinate or a date-time has its own format.
+	Pattern string `json:"pattern"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Example     respjson.Field
+		Default     respjson.Field
+		Pattern     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlTemplateVariable) RawJSON() string { return r.JSON.raw }
+func (r *StlTemplateVariable) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Message template, Templates. Group: Approved templates and free-form
+// messages. Usage: Map it to the channel's template object where one exists
+// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
+// free-form channels read only its variables. Leave it out for a free-form
+// message.
+type StlTemplateParam struct {
+	// Aliases: Template name. Group: Approved templates and free-form messages. Usage:
+	// Map it to the template name when submitting for approval. Not used on free-form
+	// channels; drop it there.
+	Name param.Opt[string] `json:"name,omitzero"`
+	// Aliases: Template category. Group: Approved templates and free-form messages.
+	// Usage: Map it to the template category for review, and check category-only
+	// features against it (a carousel is marketing only; a location header is utility
+	// and marketing only). Drop it on free-form channels.
+	//
+	// Any of "marketing", "utility", "authentication".
+	Category StlTemplateCategory `json:"category,omitzero"`
+	// Aliases: Variables. Group: Approved templates and free-form messages. Usage:
+	// Read it to find each {{name}} in the text and its example value; send the
+	// examples for template review and fill the real values at send time. Keep it on
+	// every channel that sends personalized text.
+	Variables map[string]StlTemplateVariableParam `json:"variables,omitzero"`
+	paramObj
+}
+
+func (r StlTemplateParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlTemplateParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlTemplateParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The property Example is required.
+type StlTemplateVariableParam struct {
+	// Aliases: Sample value. Group: Approved templates and free-form messages. Usage:
+	// Send it as the variable's sample for template review, and show it in previews.
+	// Not needed on free-form channels.
+	Example string `json:"example" api:"required"`
+	// Aliases: Fallback value, Saved value. Group: Approved templates and free-form
+	// messages. Usage: Fill the variable with it when a send gives no value, so the
+	// variable is optional; a send that gives one overrides it. Leave it out to make
+	// every send give a value.
+	Default param.Opt[string] `json:"default,omitzero"`
+	// Aliases: Format, Validation, Regex. Group: Approved templates and free-form
+	// messages. Usage: Refuse a send whose value for the variable does not match this
+	// regular expression, which is not anchored: write ^ and $ to match the whole
+	// value. The example and the default must match it. Only for a variable standing
+	// for text; a file's address, a coordinate or a date-time has its own format.
+	Pattern param.Opt[string] `json:"pattern,omitzero"`
+	paramObj
+}
+
+func (r StlTemplateVariableParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlTemplateVariableParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlTemplateVariableParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Template response for v3 API
 type Template struct {
 	// Which customer owns this — the key's own, or the profile named in x-profile-id.
@@ -3138,7 +3153,7 @@ type TemplateDefinitionUnion struct {
 	// This field is from variant [StlDocument].
 	Subject string `json:"subject"`
 	// This field is from variant [StlDocument].
-	Template StlDocumentTemplate `json:"template"`
+	Template StlTemplate `json:"template"`
 	JSON     struct {
 		Body                 respjson.Field
 		AuthenticationConfig respjson.Field
@@ -4210,7 +4225,7 @@ type TemplateListItemDefinitionUnion struct {
 	// This field is from variant [StlDocument].
 	Subject string `json:"subject"`
 	// This field is from variant [StlDocument].
-	Template StlDocumentTemplate `json:"template"`
+	Template StlTemplate `json:"template"`
 	JSON     struct {
 		Body                 respjson.Field
 		AuthenticationConfig respjson.Field
@@ -4755,7 +4770,7 @@ type TemplateVersionChannelDefinitionUnion struct {
 	// This field is from variant [StlDocument].
 	Subject string `json:"subject"`
 	// This field is from variant [StlDocument].
-	Template StlDocumentTemplate `json:"template"`
+	Template StlTemplate `json:"template"`
 	JSON     struct {
 		Body                 respjson.Field
 		AuthenticationConfig respjson.Field
@@ -4978,7 +4993,7 @@ type TemplateVersionDefinitionUnion struct {
 	// This field is from variant [StlDocument].
 	Subject string `json:"subject"`
 	// This field is from variant [StlDocument].
-	Template StlDocumentTemplate `json:"template"`
+	Template StlTemplate `json:"template"`
 	JSON     struct {
 		Body                 respjson.Field
 		AuthenticationConfig respjson.Field
