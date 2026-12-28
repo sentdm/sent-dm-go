@@ -52,7 +52,23 @@ func NewTemplateService(opts ...option.RequestOption) (r TemplateService) {
 // template can be submitted for review immediately or saved as draft for later
 // submission. `name` is optional: when omitted or blank, a name is generated from
 // the template's content. It can be changed afterwards with
-// `PUT /v3/templates/{id}`.
+// `PUT /v3/templates/{id}`. `definition` is either a legacy definition or an STL
+// document (an object with `stlVersion`, see stl.schema.json). An STL template
+// left without `name` or `language` (or with `language` set to `AUTO`) gets them
+// from its text, and one left without `category` gets one too; its optional
+// `channel_definitions` gives channels STL documents of their own (for example
+// `sms`), and `submit_for_review` submits it. It answers `content_format: content`
+// with the STL under `pending` until a version is approved. An STL template's
+// `language` can be changed with `PUT /v3/templates/{id}`; WhatsApp takes it with
+// the next version submitted. An STL document that is not valid answers 400
+// VALIDATION_001 with `details` keyed by the path inside it (for example
+// `definition.buttons.0.url`, or `channel_definitions.sms.body` for a channel's
+// own).
+//
+// Legacy definitions are deprecated and stop being accepted on 1 March 2027; write
+// templates as STL (an object with `stlVersion`). A request whose `definition` is
+// a legacy one is answered with the headers `Deprecation: true` and
+// `Link: <https://sent.dm/stl/1.0/stl.schema.json>; rel="successor-version"`.
 func (r *TemplateService) New(ctx context.Context, params TemplateNewParams, opts ...option.RequestOption) (res *APIResponseTemplate, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -66,11 +82,20 @@ func (r *TemplateService) New(ctx context.Context, params TemplateNewParams, opt
 	return res, err
 }
 
-// Retrieves a specific template by its ID. Returns template details including
-// name, category, language, status, and definition.
-func (r *TemplateService) Get(ctx context.Context, id string, query TemplateGetParams, opts ...option.RequestOption) (res *APIResponseTemplate, err error) {
-	if !param.IsOmitted(query.XProfileID) {
-		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", query.XProfileID.Value)))
+// Retrieves a specific template by its ID. `status` and `definition` describe what
+// the template sends now; for a template written as content (STL,
+// `content_format: content`), `definition` is the STL document, null until a
+// version is approved. `versions` lists the latest version and each older one a
+// channel still needs, newest first, with its content and its review on each
+// channel: `live` says which version a channel sends. An edit not submitted yet is
+// listed as `DRAFT`. The `version` query parameter returns that version alone in
+// `versions` (404 when the template has no such version, 400 for a number below
+// 1). A legacy template keeps no earlier versions and lists the current one as
+// version 1. Example:
+// `"definition": { "stlVersion": "1.0", "body": "Your order shipped" }`.
+func (r *TemplateService) Get(ctx context.Context, id string, params TemplateGetParams, opts ...option.RequestOption) (res *APIResponseTemplate, err error) {
+	if !param.IsOmitted(params.XProfileID) {
+		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", params.XProfileID.Value)))
 	}
 	opts = slices.Concat(r.Options, opts)
 	if id == "" {
@@ -78,23 +103,24 @@ func (r *TemplateService) Get(ctx context.Context, id string, query TemplateGetP
 		return nil, err
 	}
 	path := fmt.Sprintf("v3/templates/%s", id)
-	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, params, &res, opts...)
 	return res, err
 }
 
 // Updates an existing template's name, category, language, definition, or submits
-// it for review. While the template is in review (status PENDING, or any channel
-// awaiting a verdict) its definition, category and language are frozen and a
-// resubmission is refused — those requests answer 409 CONFLICT_006. The display
+// it for review. While a legacy template is in review (status PENDING, or any
+// channel awaiting a verdict) its definition, category and language are frozen and
+// a resubmission is refused — those requests answer 409 CONFLICT_006. The display
 // name stays editable throughout.
 //
-// `definition`, `category` and `language` are editable only from status DRAFT,
-// REJECTED or APPROVED. An edit to any of them on a template in another state
-// (PAUSED, DISABLED or REVOKED) is refused with 400 VALIDATION_001 and the detail
-// "Template (except display name) cannot be updated unless it is in draft or
-// rejected status"; `name` stays editable in every state. `submit_for_review` on a
-// PAUSED, DISABLED or REVOKED template is accepted and answers 200, but opens no
-// review and does not move the status — only the reviewer can reinstate it.
+// A legacy template's `definition`, `category` and `language` are editable only
+// from status DRAFT, REJECTED or APPROVED. An edit to any of them on a legacy
+// template in another state (PAUSED, DISABLED or REVOKED) is refused with 400
+// VALIDATION_001 and the detail "Template (except display name) cannot be updated
+// unless it is in draft or rejected status"; `name` stays editable in every state.
+// `submit_for_review` on a PAUSED, DISABLED or REVOKED template is accepted and
+// answers 200, but opens no review and does not move the status — only the
+// reviewer can reinstate it.
 //
 // For legacy templates, save edits first and request review separately.
 // `submit_for_review: true` submits the stored version and can return 200 without
@@ -103,9 +129,34 @@ func (r *TemplateService) Get(ctx context.Context, id string, query TemplateGetP
 // AUTHENTICATION category becomes UTILITY when the new or retained definition has
 // a header.
 //
-// On content-format templates, `definition` or `submit_for_review` can return 409
-// CONFLICT*026. Protected onboarding templates can return 400 BUSINESS_030. Legacy
-// display names reserve the `sent*` prefix.
+// Protected onboarding templates can return 400 BUSINESS*030. Legacy display names
+// reserve the `sent*` prefix.
+//
+// None of those status rules applies to an STL template: its draft is editable in
+// any state, also while a version is in review, and what it sends changes only
+// once a submitted version is approved.
+//
+// An STL template (`content_format: content`) takes `definition` as an STL
+// document (an object with `stlVersion`, see stl.schema.json), and
+// `channel_definitions` for channels with a document of their own (for example
+// `rcs`; a null value takes it away). Either replaces the draft;
+// `submit_for_review` then submits it as the next version, or answers the version
+// already submitted when nothing changed. An STL document that is not valid
+// answers 400 VALIDATION_001 with `details` keyed by the path inside it (for
+// example `definition.buttons.0.url`, or `channel_definitions.rcs.body`). A
+// document that fails that schema check writes nothing; a submit refused for
+// readiness keeps the draft just saved (and `name`, `category` and `language`). An
+// STL template's `language` can change at any time. WhatsApp takes it with the
+// next submit, also when the content is unchanged, and keeps sending the approved
+// version in its own language until WhatsApp approves the new one. An STL
+// `definition` or `channel_definitions` on a legacy template answers 400
+// VALIDATION_001, and a legacy `definition` on an STL template answers 409
+// CONFLICT_026.
+//
+// Legacy definitions are deprecated and stop being accepted on 1 March 2027; write
+// templates as STL (an object with `stlVersion`). A request whose `definition` is
+// a legacy one is answered with the headers `Deprecation: true` and
+// `Link: <https://sent.dm/stl/1.0/stl.schema.json>; rel="successor-version"`.
 func (r *TemplateService) Update(ctx context.Context, id string, params TemplateUpdateParams, opts ...option.RequestOption) (res *APIResponseTemplate, err error) {
 	if !param.IsOmitted(params.IdempotencyKey) {
 		opts = append(opts, option.WithHeader("Idempotency-Key", fmt.Sprintf("%v", params.IdempotencyKey.Value)))
@@ -124,8 +175,12 @@ func (r *TemplateService) Update(ctx context.Context, id string, params Template
 }
 
 // Retrieves a paginated list of message templates for the authenticated customer.
-// Supports filtering by status, category, and search term.
-func (r *TemplateService) List(ctx context.Context, params TemplateListParams, opts ...option.RequestOption) (res *pagination.TemplatesPage[Template], err error) {
+// Supports filtering by status, category, and search term. Each template's
+// `channel_statuses` says where it stands on each channel it was submitted for;
+// `definition` is what the template sends now, null for a template written as
+// content (STL) until a version is approved. `GET /v3/templates/{id}` has its
+// versions and their content.
+func (r *TemplateService) List(ctx context.Context, params TemplateListParams, opts ...option.RequestOption) (res *pagination.TemplatesPage[TemplateListItem], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
 		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", params.XProfileID.Value)))
@@ -146,16 +201,23 @@ func (r *TemplateService) List(ctx context.Context, params TemplateListParams, o
 }
 
 // Retrieves a paginated list of message templates for the authenticated customer.
-// Supports filtering by status, category, and search term.
-func (r *TemplateService) ListAutoPaging(ctx context.Context, params TemplateListParams, opts ...option.RequestOption) *pagination.TemplatesPageAutoPager[Template] {
+// Supports filtering by status, category, and search term. Each template's
+// `channel_statuses` says where it stands on each channel it was submitted for;
+// `definition` is what the template sends now, null for a template written as
+// content (STL) until a version is approved. `GET /v3/templates/{id}` has its
+// versions and their content.
+func (r *TemplateService) ListAutoPaging(ctx context.Context, params TemplateListParams, opts ...option.RequestOption) *pagination.TemplatesPageAutoPager[TemplateListItem] {
 	return pagination.NewTemplatesPageAutoPager(r.List(ctx, params, opts...))
 }
 
 // Soft-deletes a template and can remove its automatic profile copies. Protected
 // onboarding and required auto-reply templates return 400 BUSINESS_030.
 // `delete_from_meta: true` requests best-effort Meta cleanup, skipped for
-// non-imported drafts and previously deleted templates. A 204 confirms local
-// deletion only.
+// non-imported drafts and previously deleted templates. An STL template's Meta
+// templates (one for each version registered with Meta) are deleted only with
+// `delete_from_meta: true`; one another template still sends with (an account
+// sharing the WhatsApp Business Account), or one Meta fails to delete, is left at
+// Meta. A 204 confirms local deletion only.
 func (r *TemplateService) Delete(ctx context.Context, id string, params TemplateDeleteParams, opts ...option.RequestOption) (err error) {
 	if !param.IsOmitted(params.XProfileID) {
 		opts = append(opts, option.WithHeader("x-profile-id", fmt.Sprintf("%v", params.XProfileID.Value)))
@@ -169,6 +231,264 @@ func (r *TemplateService) Delete(ctx context.Context, id string, params Template
 	path := fmt.Sprintf("v3/templates/%s", id)
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, params, nil, opts...)
 	return err
+}
+
+// AnyTemplateDefinitionUnion contains all possible properties and values from
+// [TemplateDefinition], [StlDocument].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+type AnyTemplateDefinitionUnion struct {
+	// This field is a union of [TemplateBody], [string]
+	Body AnyTemplateDefinitionUnionBody `json:"body"`
+	// This field is from variant [TemplateDefinition].
+	AuthenticationConfig AuthenticationConfig `json:"authenticationConfig"`
+	// This field is a union of [[]TemplateButton], [[]StlDocumentButton]
+	Buttons AnyTemplateDefinitionUnionButtons `json:"buttons"`
+	// This field is from variant [TemplateDefinition].
+	DefinitionVersion string `json:"definitionVersion"`
+	// This field is a union of [TemplateFooter], [string]
+	Footer AnyTemplateDefinitionUnionFooter `json:"footer"`
+	// This field is a union of [TemplateHeader], [string]
+	Header AnyTemplateDefinitionUnionHeader `json:"header"`
+	// This field is from variant [StlDocument].
+	StlVersion StlDocumentStlVersion `json:"stlVersion"`
+	// This field is from variant [StlDocument].
+	Auth StlDocumentAuth `json:"auth"`
+	// This field is from variant [StlDocument].
+	Card StlDocumentCard `json:"card"`
+	// This field is from variant [StlDocument].
+	Carousel StlDocumentCarousel `json:"carousel"`
+	// This field is from variant [StlDocument].
+	Contact StlDocumentContact `json:"contact"`
+	// This field is from variant [StlDocument].
+	Format StlDocumentFormat `json:"format"`
+	// This field is from variant [StlDocument].
+	Link StlDocumentLink `json:"link"`
+	// This field is from variant [StlDocument].
+	List StlList `json:"list"`
+	// This field is from variant [StlDocument].
+	Location StlDocumentLocation `json:"location"`
+	// This field is from variant [StlDocument].
+	Media []StlDocumentMedia `json:"media"`
+	// This field is from variant [StlDocument].
+	Offer StlDocumentOffer `json:"offer"`
+	// This field is from variant [StlDocument].
+	Subject string `json:"subject"`
+	// This field is from variant [StlDocument].
+	Template StlTemplate `json:"template"`
+	JSON     struct {
+		Body                 respjson.Field
+		AuthenticationConfig respjson.Field
+		Buttons              respjson.Field
+		DefinitionVersion    respjson.Field
+		Footer               respjson.Field
+		Header               respjson.Field
+		StlVersion           respjson.Field
+		Auth                 respjson.Field
+		Card                 respjson.Field
+		Carousel             respjson.Field
+		Contact              respjson.Field
+		Format               respjson.Field
+		Link                 respjson.Field
+		List                 respjson.Field
+		Location             respjson.Field
+		Media                respjson.Field
+		Offer                respjson.Field
+		Subject              respjson.Field
+		Template             respjson.Field
+		raw                  string
+	} `json:"-"`
+}
+
+func (u AnyTemplateDefinitionUnion) AsTemplateDefinition() (v TemplateDefinition) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u AnyTemplateDefinitionUnion) AsStlMessage() (v StlDocument) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u AnyTemplateDefinitionUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *AnyTemplateDefinitionUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// AnyTemplateDefinitionUnionBody is an implicit subunion of
+// [AnyTemplateDefinitionUnion]. AnyTemplateDefinitionUnionBody provides convenient
+// access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [AnyTemplateDefinitionUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfString]
+type AnyTemplateDefinitionUnionBody struct {
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	// This field is from variant [TemplateBody].
+	Mms TemplateMmsBodyContent `json:"mms"`
+	// This field is from variant [TemplateBody].
+	MultiChannel TemplateBodyContent `json:"multiChannel"`
+	// This field is from variant [TemplateBody].
+	Rcs TemplateBodyContent `json:"rcs"`
+	// This field is from variant [TemplateBody].
+	SMS TemplateBodyContent `json:"sms"`
+	// This field is from variant [TemplateBody].
+	Whatsapp TemplateBodyContent `json:"whatsapp"`
+	JSON     struct {
+		OfString     respjson.Field
+		Mms          respjson.Field
+		MultiChannel respjson.Field
+		Rcs          respjson.Field
+		SMS          respjson.Field
+		Whatsapp     respjson.Field
+		raw          string
+	} `json:"-"`
+}
+
+func (r *AnyTemplateDefinitionUnionBody) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// AnyTemplateDefinitionUnionButtons is an implicit subunion of
+// [AnyTemplateDefinitionUnion]. AnyTemplateDefinitionUnionButtons provides
+// convenient access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [AnyTemplateDefinitionUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfTemplateButtonArray OfStlDocumentButtons]
+type AnyTemplateDefinitionUnionButtons struct {
+	// This field will be present if the value is a [[]TemplateButton] instead of an
+	// object.
+	OfTemplateButtonArray []TemplateButton `json:",inline"`
+	// This field will be present if the value is a [[]StlDocumentButton] instead of an
+	// object.
+	OfStlDocumentButtons []StlDocumentButton `json:",inline"`
+	JSON                 struct {
+		OfTemplateButtonArray respjson.Field
+		OfStlDocumentButtons  respjson.Field
+		raw                   string
+	} `json:"-"`
+}
+
+func (r *AnyTemplateDefinitionUnionButtons) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// AnyTemplateDefinitionUnionFooter is an implicit subunion of
+// [AnyTemplateDefinitionUnion]. AnyTemplateDefinitionUnionFooter provides
+// convenient access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [AnyTemplateDefinitionUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfString]
+type AnyTemplateDefinitionUnionFooter struct {
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	// This field is from variant [TemplateFooter].
+	Template string `json:"template"`
+	// This field is from variant [TemplateFooter].
+	Type string `json:"type"`
+	// This field is from variant [TemplateFooter].
+	Variables []TemplateVariable `json:"variables"`
+	JSON      struct {
+		OfString  respjson.Field
+		Template  respjson.Field
+		Type      respjson.Field
+		Variables respjson.Field
+		raw       string
+	} `json:"-"`
+}
+
+func (r *AnyTemplateDefinitionUnionFooter) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// AnyTemplateDefinitionUnionHeader is an implicit subunion of
+// [AnyTemplateDefinitionUnion]. AnyTemplateDefinitionUnionHeader provides
+// convenient access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [AnyTemplateDefinitionUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfString]
+type AnyTemplateDefinitionUnionHeader struct {
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	// This field is from variant [TemplateHeader].
+	Template string `json:"template"`
+	// This field is from variant [TemplateHeader].
+	ExampleURL string `json:"example_url"`
+	// This field is from variant [TemplateHeader].
+	Location TemplateHeaderLocation `json:"location"`
+	// This field is from variant [TemplateHeader].
+	StaticResource bool `json:"static_resource"`
+	// This field is from variant [TemplateHeader].
+	Type string `json:"type"`
+	// This field is from variant [TemplateHeader].
+	Variables []TemplateVariable `json:"variables"`
+	JSON      struct {
+		OfString       respjson.Field
+		Template       respjson.Field
+		ExampleURL     respjson.Field
+		Location       respjson.Field
+		StaticResource respjson.Field
+		Type           respjson.Field
+		Variables      respjson.Field
+		raw            string
+	} `json:"-"`
+}
+
+func (r *AnyTemplateDefinitionUnionHeader) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this AnyTemplateDefinitionUnion to a
+// AnyTemplateDefinitionUnionParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// AnyTemplateDefinitionUnionParam.Overrides()
+func (r AnyTemplateDefinitionUnion) ToParam() AnyTemplateDefinitionUnionParam {
+	return param.Override[AnyTemplateDefinitionUnionParam](json.RawMessage(r.RawJSON()))
+}
+
+func AnyTemplateDefinitionParamOfTemplateDefinition(body TemplateBodyParam) AnyTemplateDefinitionUnionParam {
+	var variant TemplateDefinitionParam
+	variant.Body = body
+	return AnyTemplateDefinitionUnionParam{OfTemplateDefinition: &variant}
+}
+
+func AnyTemplateDefinitionParamOfStlMessage(body string, stlVersion StlDocumentStlVersion) AnyTemplateDefinitionUnionParam {
+	var variant StlDocumentParam
+	variant.Body = body
+	variant.StlVersion = stlVersion
+	return AnyTemplateDefinitionUnionParam{OfStlMessage: &variant}
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type AnyTemplateDefinitionUnionParam struct {
+	OfTemplateDefinition *TemplateDefinitionParam `json:",omitzero,inline"`
+	OfStlMessage         *StlDocumentParam        `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u AnyTemplateDefinitionUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfTemplateDefinition, u.OfStlMessage)
+}
+func (u *AnyTemplateDefinitionUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
 }
 
 // Standard API response envelope for all v3 endpoints
@@ -276,6 +596,2663 @@ func (r *AuthenticationConfigParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// One message written in STL. Shared properties work on every channel that has the
+// feature; x\_<channel> blocks hold features only one channel has. Channel limits
+// live in the descriptions, not in the shared properties, because they differ per
+// channel. Extension blocks do encode their channel's limits.
+type StlDocument struct {
+	// Aliases: Body, SMS body, Text, Caption, Content, Description, Prompt, Paragraph.
+	// Group: Text and length limits. Usage: Map it to the channel's main text field
+	// (body, text, caption, card description or list prompt). Show the main message
+	// text; every channel supports it, so never remove it.
+	Body string `json:"body" api:"required"`
+	// Aliases: none. Group: none (document). Usage: Read it first to choose the
+	// parsing rules for the rest of the message. Never remove it.
+	//
+	// Any of "1.0".
+	StlVersion StlDocumentStlVersion `json:"stlVersion" api:"required"`
+	// Aliases: Authentication template. Group: Payments and authentication. Usage: Map
+	// it to the WhatsApp authentication template or an RCS one-time code read by the
+	// SMS Retriever API. Give the recipient a one-time code; where a channel has no
+	// code feature, a good candidate to fall back to a code in the body.
+	Auth StlDocumentAuth `json:"auth"`
+	// Aliases: Buttons, Suggestions, Suggested actions, Keyboards, CTA. Group: Buttons
+	// and suggested replies. Usage: Map each item to the channel's buttons,
+	// suggestions, keyboard or quick replies. Let the recipient reply or act in one
+	// tap; past a channel's limit, drop the last items first. Where a channel lacks a
+	// type, put its link, number or code in the body, or drop it.
+	Buttons []StlDocumentButton `json:"buttons"`
+	Card    StlDocumentCard     `json:"card"`
+	// Aliases: Carousel, Media card carousel, Rich media, Slideshow. Group: Carousel.
+	// Usage: Map it to the WhatsApp media card carousel, the RCS carousel, the Viber
+	// carousel or a Telegram media group or slideshow. Show several cards to swipe
+	// through; where a channel has no carousel, a good candidate to cut to its first
+	// card or to turn into a list.
+	Carousel StlDocumentCarousel `json:"carousel"`
+	Contact  StlDocumentContact  `json:"contact"`
+	// Aliases: Footer. Group: Footer. Usage: Map it to the WhatsApp footer. Show a
+	// short static note under the body; a good candidate for removal, or for folding
+	// into the body, elsewhere.
+	Footer string `json:"footer"`
+	// Aliases: Formatting; Markdown (markdown). Group: Text formatting. Usage: Read it
+	// to turn STL marks in the text into the channel's markup. Where a channel has no
+	// formatting, strip the marks and keep the words; a good candidate to simplify to
+	// plain.
+	//
+	// Any of "plain", "markdown".
+	Format StlDocumentFormat `json:"format"`
+	// Aliases: Header, Bubble title. Group: Header. Usage: Map it to the WhatsApp text
+	// header, the RCS card title, or the Apple bubble title (on a text message, its
+	// bold subject). Show a short title above the body; a good candidate to fold into
+	// the first line of the body where a channel has no header.
+	Header string `json:"header"`
+	// Aliases: Link preview, Rich link, URL message. Group: Other message types.
+	// Usage: Map it to an RCS link preview, an Apple rich link or a Viber URL message.
+	// Show a web page as a tappable preview; elsewhere a good candidate to simplify
+	// into the URL in the body.
+	Link StlDocumentLink `json:"link"`
+	// Aliases: List message, List picker. Group: Lists and pickers. Usage: Map it to
+	// the Viber list message or the Apple list picker; the body is the list's prompt.
+	// Let the recipient pick from a menu; elsewhere a good candidate to simplify into
+	// reply buttons or numbered lines in the body.
+	List     StlList             `json:"list"`
+	Location StlDocumentLocation `json:"location"`
+	// Aliases: Media, Attachments, Header media, Media group. Group: Media
+	// attachments. Usage: Map each item to the channel's media field (header media,
+	// attachment, picture, file, or a Telegram media group). Show files with the
+	// message; where a channel takes fewer items, send the rest as messages of their
+	// own or drop them.
+	Media []StlDocumentMedia `json:"media"`
+	// Aliases: Limited-time offer. Group: Commerce and offers. Usage: Map it to the
+	// WhatsApp limited-time offer's expiry date and countdown timer; elsewhere write
+	// the expiry as a date in the body. Show how long an offer lasts; elsewhere a good
+	// candidate to simplify into a date in the body.
+	Offer StlDocumentOffer `json:"offer"`
+	// Aliases: Subject, MMS subject. Group: Header. Usage: Map it to the MMS subject
+	// line. Show a short line above the message where the channel has a subject;
+	// channels without one ignore it, so never fold it into the body.
+	Subject string `json:"subject"`
+	// Aliases: Message template, Templates. Group: Approved templates and free-form
+	// messages. Usage: Map it to the channel's template object where one exists
+	// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
+	// free-form channels read only its variables. Leave it out for a free-form
+	// message.
+	Template StlTemplate `json:"template"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Body        respjson.Field
+		StlVersion  respjson.Field
+		Auth        respjson.Field
+		Buttons     respjson.Field
+		Card        respjson.Field
+		Carousel    respjson.Field
+		Contact     respjson.Field
+		Footer      respjson.Field
+		Format      respjson.Field
+		Header      respjson.Field
+		Link        respjson.Field
+		List        respjson.Field
+		Location    respjson.Field
+		Media       respjson.Field
+		Offer       respjson.Field
+		Subject     respjson.Field
+		Template    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocument) RawJSON() string { return r.JSON.raw }
+func (r *StlDocument) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this StlDocument to a StlDocumentParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// StlDocumentParam.Overrides()
+func (r StlDocument) ToParam() StlDocumentParam {
+	return param.Override[StlDocumentParam](json.RawMessage(r.RawJSON()))
+}
+
+// Aliases: none. Group: none (document). Usage: Read it first to choose the
+// parsing rules for the rest of the message. Never remove it.
+type StlDocumentStlVersion string
+
+const (
+	StlDocumentStlVersion1_0 StlDocumentStlVersion = "1.0"
+)
+
+// Aliases: Authentication template. Group: Payments and authentication. Usage: Map
+// it to the WhatsApp authentication template or an RCS one-time code read by the
+// SMS Retriever API. Give the recipient a one-time code; where a channel has no
+// code feature, a good candidate to fall back to a code in the body.
+type StlDocumentAuth struct {
+	// Aliases: OTP code. Group: Payments and authentication. Usage: Map it to the
+	// one-time code (on WhatsApp, the only variable). Give the recipient the code;
+	// never remove it.
+	Code string `json:"code" api:"required"`
+	// Aliases: OTP (otp). Group: Payments and authentication. Usage: Read it to choose
+	// the kind of authentication; STL 1.0 has one-time codes only. Never remove it.
+	//
+	// Any of "otp".
+	Method string `json:"method" api:"required"`
+	// Aliases: Supported apps, Autofill apps. Group: Payments and authentication.
+	// Usage: Map it to WhatsApp's supported apps for a one-tap button. Needed for
+	// one-tap; other channels ignore it today.
+	Apps []StlDocumentAuthApp `json:"apps"`
+	// Aliases: OTP button; Copy code (copyCode); One-tap (oneTap). Group: Payments and
+	// authentication. Usage: Map it to the WhatsApp authentication button type. Let
+	// the recipient copy or autofill the code in one tap; drop it on channels without
+	// code buttons.
+	//
+	// Any of "copyCode", "oneTap".
+	Delivery string `json:"delivery"`
+	// Aliases: Code expiration, Expiry note. Group: Payments and authentication.
+	// Usage: Map it to the expiry footer WhatsApp adds ("This code expires in 10
+	// minutes."). Say how long the code lasts; other channels ignore it, since their
+	// text is the body.
+	ExpiryMinutes int64 `json:"expiryMinutes"`
+	// Aliases: Button label. Group: Payments and authentication. Usage: Map it to the
+	// label of the code button. Name the action; channels that set their own label
+	// ignore it.
+	Label string `json:"label"`
+	// Aliases: Security recommendation. Group: Payments and authentication. Usage: Map
+	// it to the security line WhatsApp adds after the code ("For your security, do not
+	// share this code."). Warn the recipient not to share the code; other channels
+	// ignore it, since their text is the body.
+	SecurityNote bool `json:"securityNote"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Code          respjson.Field
+		Method        respjson.Field
+		Apps          respjson.Field
+		Delivery      respjson.Field
+		ExpiryMinutes respjson.Field
+		Label         respjson.Field
+		SecurityNote  respjson.Field
+		ExtraFields   map[string]respjson.Field
+		raw           string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentAuth) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentAuth) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentAuthApp struct {
+	// Aliases: Package name. Group: Payments and authentication. Usage: Map it to the
+	// Android package name of the app that fills in the code. Name the app; never
+	// remove it.
+	PackageName string `json:"packageName" api:"required"`
+	// Aliases: App signature hash. Group: Payments and authentication. Usage: Map it
+	// to the app's 11-character signing-key hash, the one Android's SMS Retriever
+	// uses. Prove the app is the one named; never remove it.
+	SignatureHash string `json:"signatureHash" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		PackageName   respjson.Field
+		SignatureHash respjson.Field
+		ExtraFields   map[string]respjson.Field
+		raw           string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentAuthApp) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentAuthApp) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentButton struct {
+	// Aliases: Button label. Group: Buttons and suggested replies. Usage: Map it to
+	// the button's text. Name the action; never remove it, and shorten it to the
+	// channel's limit (25 on WhatsApp and RCS, 30 on Viber).
+	Label string `json:"label" api:"required"`
+	// Aliases: Quick reply, Suggested reply, Callback (reply); URL button, Open URL,
+	// Mini App, Web app (url); Phone number, Dial (call); Copy code, Copy-text, Coupon
+	// code (copyCode); Share location, Request location (shareLocation); View location
+	// (viewLocation); Create calendar event (calendar); WhatsApp Flow (flow). Group:
+	// Buttons and suggested replies. Usage: Read it to pick the channel's button kind.
+	// Do the right thing on tap; drop the button where a channel lacks the kind.
+	//
+	// Any of "reply", "url", "call", "copyCode", "shareLocation", "viewLocation",
+	// "calendar", "flow".
+	Type string `json:"type" api:"required"`
+	// Aliases: Code. Group: Buttons and suggested replies. Usage: Map it to the code a
+	// copyCode button copies (WhatsApp up to 20 characters). Put the code on the
+	// clipboard; required for copyCode.
+	Code string `json:"code"`
+	// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+	// the event an RCS create-calendar-event action adds. Save the event to the
+	// recipient's calendar; required for calendar.
+	Event StlDocumentButtonEvent `json:"event"`
+	// Aliases: Flow ID. Group: Buttons and suggested replies. Usage: Map it to the
+	// flow_id of a WhatsApp FLOW button: the id WhatsApp Manager shows for a Flow
+	// published on the WhatsApp account that sends the template. Open the Flow;
+	// required for flow. Only WhatsApp shows a flow button; drop it on every other
+	// channel.
+	FlowID   string                    `json:"flowId"`
+	Location StlDocumentButtonLocation `json:"location"`
+	// Aliases: Webview (webview). Group: Buttons and suggested replies. Usage: Map it
+	// to the RCS browser or webview choice, or a Telegram Mini App for webview. Open
+	// the page in a browser or inside the chat; where a channel opens a browser only,
+	// a good candidate to remove.
+	//
+	// Any of "browser", "webview".
+	Open string `json:"open"`
+	// Aliases: Postback data, Callback data. Group: Buttons and suggested replies.
+	// Usage: Send it back when a reply button is tapped (RCS up to 2,048 characters;
+	// Telegram 1–64 bytes). Tell the replies apart; where a channel sends back the
+	// label only, a good candidate to remove.
+	Payload string `json:"payload"`
+	// Aliases: Number. Group: Buttons and suggested replies. Usage: Map it to the
+	// number a call button dials (WhatsApp 20 characters). Start a phone call;
+	// required for call.
+	Phone string `json:"phone"`
+	// Aliases: Webview mode. Group: Buttons and suggested replies. Usage: Map it to
+	// the RCS webview mode. Size the in-chat page; drop it on every other channel.
+	//
+	// Any of "full", "half", "tall".
+	Size string `json:"size"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// address a url button opens (WhatsApp up to 2,000 characters with 1 variable at
+	// the end; Viber 1,000). Open the page; required for url.
+	URL any `json:"url"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Label       respjson.Field
+		Type        respjson.Field
+		Code        respjson.Field
+		Event       respjson.Field
+		FlowID      respjson.Field
+		Location    respjson.Field
+		Open        respjson.Field
+		Payload     respjson.Field
+		Phone       respjson.Field
+		Size        respjson.Field
+		URL         respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentButton) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentButton) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+// the event an RCS create-calendar-event action adds. Save the event to the
+// recipient's calendar; required for calendar.
+type StlDocumentButtonEvent struct {
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's end time. Place the event in the calendar; never remove it.
+	End time.Time `json:"end" api:"required" format:"date-time"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's start time. Place the event in the calendar; never remove it.
+	Start time.Time `json:"start" api:"required" format:"date-time"`
+	// Aliases: Event title. Group: Buttons and suggested replies. Usage: Map it to the
+	// event title (RCS up to 100 characters). Name the event; never remove it.
+	Title string `json:"title" api:"required"`
+	// Aliases: Event description. Group: Buttons and suggested replies. Usage: Map it
+	// to the event description (RCS up to 500 characters). Describe the event; a good
+	// candidate to remove when space is short.
+	Body string `json:"body"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		End         respjson.Field
+		Start       respjson.Field
+		Title       respjson.Field
+		Body        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentButtonEvent) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentButtonEvent) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentButtonLocation struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// latitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Latitude StlDocumentButtonLocationLatitudeUnion `json:"latitude" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// longitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Longitude StlDocumentButtonLocationLongitudeUnion `json:"longitude" api:"required"`
+	// Aliases: Venue address. Group: Location and contact. Usage: Map it to the
+	// place's address (a Telegram venue's address). Describe where the place is; drop
+	// it where a channel shows the pin only.
+	Address string `json:"address"`
+	// Aliases: Place name, Venue title. Group: Location and contact. Usage: Map it to
+	// the place's name (a Telegram venue's title). Name the place; drop it where a
+	// channel shows the pin only.
+	Name string `json:"name"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Latitude    respjson.Field
+		Longitude   respjson.Field
+		Address     respjson.Field
+		Name        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentButtonLocation) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentButtonLocation) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// StlDocumentButtonLocationLatitudeUnion contains all possible properties and
+// values from [float64], [string].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfFloat OfString]
+type StlDocumentButtonLocationLatitudeUnion struct {
+	// This field will be present if the value is a [float64] instead of an object.
+	OfFloat float64 `json:",inline"`
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	JSON     struct {
+		OfFloat  respjson.Field
+		OfString respjson.Field
+		raw      string
+	} `json:"-"`
+}
+
+func (u StlDocumentButtonLocationLatitudeUnion) AsFloat() (v float64) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u StlDocumentButtonLocationLatitudeUnion) AsString() (v string) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u StlDocumentButtonLocationLatitudeUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *StlDocumentButtonLocationLatitudeUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// StlDocumentButtonLocationLongitudeUnion contains all possible properties and
+// values from [float64], [string].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfFloat OfString]
+type StlDocumentButtonLocationLongitudeUnion struct {
+	// This field will be present if the value is a [float64] instead of an object.
+	OfFloat float64 `json:",inline"`
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	JSON     struct {
+		OfFloat  respjson.Field
+		OfString respjson.Field
+		raw      string
+	} `json:"-"`
+}
+
+func (u StlDocumentButtonLocationLongitudeUnion) AsFloat() (v float64) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u StlDocumentButtonLocationLongitudeUnion) AsString() (v string) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u StlDocumentButtonLocationLongitudeUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *StlDocumentButtonLocationLongitudeUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentCard struct {
+	// Aliases: Card body. Group: Rich card. Usage: Map it to the card text (RCS
+	// description 2,000; WhatsApp card body 160; Viber content 1,000, 200
+	// recommended). Describe the card; shorten it to the channel's limit.
+	Body string `json:"body"`
+	// Aliases: Card buttons, Card suggestions. Group: Rich card. Usage: Map each item
+	// to a card button (RCS up to 4, WhatsApp carousel up to 2). Let the recipient act
+	// on this card; past the limit, drop the last items.
+	Buttons []StlDocumentCardButton `json:"buttons"`
+	// Aliases: Card layout. Group: Rich card. Usage: Map it to the RCS standalone
+	// card's orientation and media height. Arrange the card; drop it on every other
+	// channel.
+	Layout StlDocumentCardLayout `json:"layout"`
+	Media  StlDocumentCardMedia  `json:"media"`
+	// Aliases: Title, Card title. Group: Rich card. Usage: Map it to the card title
+	// (RCS 200 characters; Viber 38). Name the card; a good candidate to fold into the
+	// card text where a channel has no card title (WhatsApp).
+	Title string `json:"title"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Body        respjson.Field
+		Buttons     respjson.Field
+		Layout      respjson.Field
+		Media       respjson.Field
+		Title       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCard) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCard) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentCardButton struct {
+	// Aliases: Button label. Group: Buttons and suggested replies. Usage: Map it to
+	// the button's text. Name the action; never remove it, and shorten it to the
+	// channel's limit (25 on WhatsApp and RCS, 30 on Viber).
+	Label string `json:"label" api:"required"`
+	// Aliases: Quick reply, Suggested reply, Callback (reply); URL button, Open URL,
+	// Mini App, Web app (url); Phone number, Dial (call); Copy code, Copy-text, Coupon
+	// code (copyCode); Share location, Request location (shareLocation); View location
+	// (viewLocation); Create calendar event (calendar); WhatsApp Flow (flow). Group:
+	// Buttons and suggested replies. Usage: Read it to pick the channel's button kind.
+	// Do the right thing on tap; drop the button where a channel lacks the kind.
+	//
+	// Any of "reply", "url", "call", "copyCode", "shareLocation", "viewLocation",
+	// "calendar", "flow".
+	Type string `json:"type" api:"required"`
+	// Aliases: Code. Group: Buttons and suggested replies. Usage: Map it to the code a
+	// copyCode button copies (WhatsApp up to 20 characters). Put the code on the
+	// clipboard; required for copyCode.
+	Code string `json:"code"`
+	// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+	// the event an RCS create-calendar-event action adds. Save the event to the
+	// recipient's calendar; required for calendar.
+	Event StlDocumentCardButtonEvent `json:"event"`
+	// Aliases: Flow ID. Group: Buttons and suggested replies. Usage: Map it to the
+	// flow_id of a WhatsApp FLOW button: the id WhatsApp Manager shows for a Flow
+	// published on the WhatsApp account that sends the template. Open the Flow;
+	// required for flow. Only WhatsApp shows a flow button; drop it on every other
+	// channel.
+	FlowID   string                        `json:"flowId"`
+	Location StlDocumentCardButtonLocation `json:"location"`
+	// Aliases: Webview (webview). Group: Buttons and suggested replies. Usage: Map it
+	// to the RCS browser or webview choice, or a Telegram Mini App for webview. Open
+	// the page in a browser or inside the chat; where a channel opens a browser only,
+	// a good candidate to remove.
+	//
+	// Any of "browser", "webview".
+	Open string `json:"open"`
+	// Aliases: Postback data, Callback data. Group: Buttons and suggested replies.
+	// Usage: Send it back when a reply button is tapped (RCS up to 2,048 characters;
+	// Telegram 1–64 bytes). Tell the replies apart; where a channel sends back the
+	// label only, a good candidate to remove.
+	Payload string `json:"payload"`
+	// Aliases: Number. Group: Buttons and suggested replies. Usage: Map it to the
+	// number a call button dials (WhatsApp 20 characters). Start a phone call;
+	// required for call.
+	Phone string `json:"phone"`
+	// Aliases: Webview mode. Group: Buttons and suggested replies. Usage: Map it to
+	// the RCS webview mode. Size the in-chat page; drop it on every other channel.
+	//
+	// Any of "full", "half", "tall".
+	Size string `json:"size"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// address a url button opens (WhatsApp up to 2,000 characters with 1 variable at
+	// the end; Viber 1,000). Open the page; required for url.
+	URL any `json:"url"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Label       respjson.Field
+		Type        respjson.Field
+		Code        respjson.Field
+		Event       respjson.Field
+		FlowID      respjson.Field
+		Location    respjson.Field
+		Open        respjson.Field
+		Payload     respjson.Field
+		Phone       respjson.Field
+		Size        respjson.Field
+		URL         respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCardButton) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCardButton) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+// the event an RCS create-calendar-event action adds. Save the event to the
+// recipient's calendar; required for calendar.
+type StlDocumentCardButtonEvent struct {
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's end time. Place the event in the calendar; never remove it.
+	End time.Time `json:"end" api:"required" format:"date-time"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's start time. Place the event in the calendar; never remove it.
+	Start time.Time `json:"start" api:"required" format:"date-time"`
+	// Aliases: Event title. Group: Buttons and suggested replies. Usage: Map it to the
+	// event title (RCS up to 100 characters). Name the event; never remove it.
+	Title string `json:"title" api:"required"`
+	// Aliases: Event description. Group: Buttons and suggested replies. Usage: Map it
+	// to the event description (RCS up to 500 characters). Describe the event; a good
+	// candidate to remove when space is short.
+	Body string `json:"body"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		End         respjson.Field
+		Start       respjson.Field
+		Title       respjson.Field
+		Body        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCardButtonEvent) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCardButtonEvent) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentCardButtonLocation struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// latitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Latitude StlDocumentCardButtonLocationLatitudeUnion `json:"latitude" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// longitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Longitude StlDocumentCardButtonLocationLongitudeUnion `json:"longitude" api:"required"`
+	// Aliases: Venue address. Group: Location and contact. Usage: Map it to the
+	// place's address (a Telegram venue's address). Describe where the place is; drop
+	// it where a channel shows the pin only.
+	Address string `json:"address"`
+	// Aliases: Place name, Venue title. Group: Location and contact. Usage: Map it to
+	// the place's name (a Telegram venue's title). Name the place; drop it where a
+	// channel shows the pin only.
+	Name string `json:"name"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Latitude    respjson.Field
+		Longitude   respjson.Field
+		Address     respjson.Field
+		Name        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCardButtonLocation) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCardButtonLocation) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// StlDocumentCardButtonLocationLatitudeUnion contains all possible properties and
+// values from [float64], [string].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfFloat OfString]
+type StlDocumentCardButtonLocationLatitudeUnion struct {
+	// This field will be present if the value is a [float64] instead of an object.
+	OfFloat float64 `json:",inline"`
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	JSON     struct {
+		OfFloat  respjson.Field
+		OfString respjson.Field
+		raw      string
+	} `json:"-"`
+}
+
+func (u StlDocumentCardButtonLocationLatitudeUnion) AsFloat() (v float64) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u StlDocumentCardButtonLocationLatitudeUnion) AsString() (v string) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u StlDocumentCardButtonLocationLatitudeUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *StlDocumentCardButtonLocationLatitudeUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// StlDocumentCardButtonLocationLongitudeUnion contains all possible properties and
+// values from [float64], [string].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfFloat OfString]
+type StlDocumentCardButtonLocationLongitudeUnion struct {
+	// This field will be present if the value is a [float64] instead of an object.
+	OfFloat float64 `json:",inline"`
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	JSON     struct {
+		OfFloat  respjson.Field
+		OfString respjson.Field
+		raw      string
+	} `json:"-"`
+}
+
+func (u StlDocumentCardButtonLocationLongitudeUnion) AsFloat() (v float64) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u StlDocumentCardButtonLocationLongitudeUnion) AsString() (v string) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u StlDocumentCardButtonLocationLongitudeUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *StlDocumentCardButtonLocationLongitudeUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Card layout. Group: Rich card. Usage: Map it to the RCS standalone
+// card's orientation and media height. Arrange the card; drop it on every other
+// channel.
+type StlDocumentCardLayout struct {
+	// Aliases: Media height. Group: Rich card. Usage: Map it to the RCS media height
+	// (short 112, medium 168, tall 264 DP). Size the card's media; drop it elsewhere.
+	//
+	// Any of "short", "medium", "tall".
+	MediaHeight string `json:"mediaHeight"`
+	// Aliases: Card orientation. Group: Rich card. Usage: Map it to the RCS card
+	// orientation. Put the media above or beside the text; drop it elsewhere.
+	//
+	// Any of "vertical", "horizontal".
+	Orientation string `json:"orientation"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		MediaHeight respjson.Field
+		Orientation respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCardLayout) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCardLayout) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentCardMedia struct {
+	// Aliases: Picture, Photos (image); File (document); GIF (animation); Voice note
+	// (voice). Group: Media attachments. Usage: Read it to pick the channel's media
+	// kind. Show the file the right way; where a channel lacks the kind, fall back
+	// (voice and videoNote to audio and video, livePhoto to image, animation to video)
+	// or drop the item.
+	//
+	// Any of "image", "video", "audio", "document", "animation", "sticker", "voice",
+	// "videoNote", "livePhoto".
+	Type string `json:"type" api:"required"`
+	// Aliases: Media URL. Group: Media attachments. Usage: Read it to fetch or upload
+	// the file for the channel. Point to the file; never remove it. May be a variable
+	// alone ({{name}}) or contain variables, filled per send, so an approved template
+	// can send a different file each time.
+	URL any `json:"url" api:"required"`
+	// Aliases: Thumbnail. Group: Media attachments. Usage: Map it to the RCS thumbnail
+	// or the Viber video thumbnail. Show a preview while the file loads; drop it where
+	// a channel makes its own.
+	Thumbnail string `json:"thumbnail" format:"uri"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Type        respjson.Field
+		URL         respjson.Field
+		Thumbnail   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCardMedia) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCardMedia) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Carousel, Media card carousel, Rich media, Slideshow. Group: Carousel.
+// Usage: Map it to the WhatsApp media card carousel, the RCS carousel, the Viber
+// carousel or a Telegram media group or slideshow. Show several cards to swipe
+// through; where a channel has no carousel, a good candidate to cut to its first
+// card or to turn into a list.
+type StlDocumentCarousel struct {
+	// Aliases: Cards. Group: Carousel. Usage: Map each item to one carousel card, in
+	// order. Show one swipeable card per item; past a channel's count (Viber 2–5),
+	// drop the last cards.
+	Cards []StlDocumentCarouselCard `json:"cards" api:"required"`
+	// Aliases: Card width. Group: Carousel. Usage: Map it to the RCS carousel card
+	// width (small 180 DP, medium 296 DP). Size the cards; drop it on every other
+	// channel.
+	//
+	// Any of "small", "medium".
+	Width string `json:"width"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Cards       respjson.Field
+		Width       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCarousel) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCarousel) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentCarouselCard struct {
+	// Aliases: Card body. Group: Rich card. Usage: Map it to the card text (RCS
+	// description 2,000; WhatsApp card body 160; Viber content 1,000, 200
+	// recommended). Describe the card; shorten it to the channel's limit.
+	Body string `json:"body"`
+	// Aliases: Card buttons, Card suggestions. Group: Rich card. Usage: Map each item
+	// to a card button (RCS up to 4, WhatsApp carousel up to 2). Let the recipient act
+	// on this card; past the limit, drop the last items.
+	Buttons []StlDocumentCarouselCardButton `json:"buttons"`
+	Media   StlDocumentCarouselCardMedia    `json:"media"`
+	// Aliases: Title, Card title. Group: Rich card. Usage: Map it to the card title
+	// (RCS 200 characters; Viber 38). Name the card; a good candidate to fold into the
+	// card text where a channel has no card title (WhatsApp).
+	Title string `json:"title"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Body        respjson.Field
+		Buttons     respjson.Field
+		Media       respjson.Field
+		Title       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCarouselCard) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCarouselCard) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentCarouselCardButton struct {
+	// Aliases: Button label. Group: Buttons and suggested replies. Usage: Map it to
+	// the button's text. Name the action; never remove it, and shorten it to the
+	// channel's limit (25 on WhatsApp and RCS, 30 on Viber).
+	Label string `json:"label" api:"required"`
+	// Aliases: Quick reply, Suggested reply, Callback (reply); URL button, Open URL,
+	// Mini App, Web app (url); Phone number, Dial (call); Copy code, Copy-text, Coupon
+	// code (copyCode); Share location, Request location (shareLocation); View location
+	// (viewLocation); Create calendar event (calendar); WhatsApp Flow (flow). Group:
+	// Buttons and suggested replies. Usage: Read it to pick the channel's button kind.
+	// Do the right thing on tap; drop the button where a channel lacks the kind.
+	//
+	// Any of "reply", "url", "call", "copyCode", "shareLocation", "viewLocation",
+	// "calendar", "flow".
+	Type string `json:"type" api:"required"`
+	// Aliases: Code. Group: Buttons and suggested replies. Usage: Map it to the code a
+	// copyCode button copies (WhatsApp up to 20 characters). Put the code on the
+	// clipboard; required for copyCode.
+	Code string `json:"code"`
+	// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+	// the event an RCS create-calendar-event action adds. Save the event to the
+	// recipient's calendar; required for calendar.
+	Event StlDocumentCarouselCardButtonEvent `json:"event"`
+	// Aliases: Flow ID. Group: Buttons and suggested replies. Usage: Map it to the
+	// flow_id of a WhatsApp FLOW button: the id WhatsApp Manager shows for a Flow
+	// published on the WhatsApp account that sends the template. Open the Flow;
+	// required for flow. Only WhatsApp shows a flow button; drop it on every other
+	// channel.
+	FlowID   string                                `json:"flowId"`
+	Location StlDocumentCarouselCardButtonLocation `json:"location"`
+	// Aliases: Webview (webview). Group: Buttons and suggested replies. Usage: Map it
+	// to the RCS browser or webview choice, or a Telegram Mini App for webview. Open
+	// the page in a browser or inside the chat; where a channel opens a browser only,
+	// a good candidate to remove.
+	//
+	// Any of "browser", "webview".
+	Open string `json:"open"`
+	// Aliases: Postback data, Callback data. Group: Buttons and suggested replies.
+	// Usage: Send it back when a reply button is tapped (RCS up to 2,048 characters;
+	// Telegram 1–64 bytes). Tell the replies apart; where a channel sends back the
+	// label only, a good candidate to remove.
+	Payload string `json:"payload"`
+	// Aliases: Number. Group: Buttons and suggested replies. Usage: Map it to the
+	// number a call button dials (WhatsApp 20 characters). Start a phone call;
+	// required for call.
+	Phone string `json:"phone"`
+	// Aliases: Webview mode. Group: Buttons and suggested replies. Usage: Map it to
+	// the RCS webview mode. Size the in-chat page; drop it on every other channel.
+	//
+	// Any of "full", "half", "tall".
+	Size string `json:"size"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// address a url button opens (WhatsApp up to 2,000 characters with 1 variable at
+	// the end; Viber 1,000). Open the page; required for url.
+	URL any `json:"url"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Label       respjson.Field
+		Type        respjson.Field
+		Code        respjson.Field
+		Event       respjson.Field
+		FlowID      respjson.Field
+		Location    respjson.Field
+		Open        respjson.Field
+		Payload     respjson.Field
+		Phone       respjson.Field
+		Size        respjson.Field
+		URL         respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCarouselCardButton) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCarouselCardButton) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+// the event an RCS create-calendar-event action adds. Save the event to the
+// recipient's calendar; required for calendar.
+type StlDocumentCarouselCardButtonEvent struct {
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's end time. Place the event in the calendar; never remove it.
+	End time.Time `json:"end" api:"required" format:"date-time"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's start time. Place the event in the calendar; never remove it.
+	Start time.Time `json:"start" api:"required" format:"date-time"`
+	// Aliases: Event title. Group: Buttons and suggested replies. Usage: Map it to the
+	// event title (RCS up to 100 characters). Name the event; never remove it.
+	Title string `json:"title" api:"required"`
+	// Aliases: Event description. Group: Buttons and suggested replies. Usage: Map it
+	// to the event description (RCS up to 500 characters). Describe the event; a good
+	// candidate to remove when space is short.
+	Body string `json:"body"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		End         respjson.Field
+		Start       respjson.Field
+		Title       respjson.Field
+		Body        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCarouselCardButtonEvent) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCarouselCardButtonEvent) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentCarouselCardButtonLocation struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// latitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Latitude StlDocumentCarouselCardButtonLocationLatitudeUnion `json:"latitude" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// longitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Longitude StlDocumentCarouselCardButtonLocationLongitudeUnion `json:"longitude" api:"required"`
+	// Aliases: Venue address. Group: Location and contact. Usage: Map it to the
+	// place's address (a Telegram venue's address). Describe where the place is; drop
+	// it where a channel shows the pin only.
+	Address string `json:"address"`
+	// Aliases: Place name, Venue title. Group: Location and contact. Usage: Map it to
+	// the place's name (a Telegram venue's title). Name the place; drop it where a
+	// channel shows the pin only.
+	Name string `json:"name"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Latitude    respjson.Field
+		Longitude   respjson.Field
+		Address     respjson.Field
+		Name        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCarouselCardButtonLocation) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCarouselCardButtonLocation) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// StlDocumentCarouselCardButtonLocationLatitudeUnion contains all possible
+// properties and values from [float64], [string].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfFloat OfString]
+type StlDocumentCarouselCardButtonLocationLatitudeUnion struct {
+	// This field will be present if the value is a [float64] instead of an object.
+	OfFloat float64 `json:",inline"`
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	JSON     struct {
+		OfFloat  respjson.Field
+		OfString respjson.Field
+		raw      string
+	} `json:"-"`
+}
+
+func (u StlDocumentCarouselCardButtonLocationLatitudeUnion) AsFloat() (v float64) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u StlDocumentCarouselCardButtonLocationLatitudeUnion) AsString() (v string) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u StlDocumentCarouselCardButtonLocationLatitudeUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *StlDocumentCarouselCardButtonLocationLatitudeUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// StlDocumentCarouselCardButtonLocationLongitudeUnion contains all possible
+// properties and values from [float64], [string].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfFloat OfString]
+type StlDocumentCarouselCardButtonLocationLongitudeUnion struct {
+	// This field will be present if the value is a [float64] instead of an object.
+	OfFloat float64 `json:",inline"`
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	JSON     struct {
+		OfFloat  respjson.Field
+		OfString respjson.Field
+		raw      string
+	} `json:"-"`
+}
+
+func (u StlDocumentCarouselCardButtonLocationLongitudeUnion) AsFloat() (v float64) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u StlDocumentCarouselCardButtonLocationLongitudeUnion) AsString() (v string) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u StlDocumentCarouselCardButtonLocationLongitudeUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *StlDocumentCarouselCardButtonLocationLongitudeUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentCarouselCardMedia struct {
+	// Aliases: Picture, Photos (image); File (document); GIF (animation); Voice note
+	// (voice). Group: Media attachments. Usage: Read it to pick the channel's media
+	// kind. Show the file the right way; where a channel lacks the kind, fall back
+	// (voice and videoNote to audio and video, livePhoto to image, animation to video)
+	// or drop the item.
+	//
+	// Any of "image", "video", "audio", "document", "animation", "sticker", "voice",
+	// "videoNote", "livePhoto".
+	Type string `json:"type" api:"required"`
+	// Aliases: Media URL. Group: Media attachments. Usage: Read it to fetch or upload
+	// the file for the channel. Point to the file; never remove it. May be a variable
+	// alone ({{name}}) or contain variables, filled per send, so an approved template
+	// can send a different file each time.
+	URL any `json:"url" api:"required"`
+	// Aliases: Thumbnail. Group: Media attachments. Usage: Map it to the RCS thumbnail
+	// or the Viber video thumbnail. Show a preview while the file loads; drop it where
+	// a channel makes its own.
+	Thumbnail string `json:"thumbnail" format:"uri"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Type        respjson.Field
+		URL         respjson.Field
+		Thumbnail   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentCarouselCardMedia) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentCarouselCardMedia) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentContact struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the contact card's
+	// name. Name the contact; never remove it.
+	Name string `json:"name" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the contact card's
+	// phone number. Let the recipient save or call the number; keep it where the
+	// channel's card takes one.
+	Phone string `json:"phone"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Name        respjson.Field
+		Phone       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentContact) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentContact) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Formatting; Markdown (markdown). Group: Text formatting. Usage: Read it
+// to turn STL marks in the text into the channel's markup. Where a channel has no
+// formatting, strip the marks and keep the words; a good candidate to simplify to
+// plain.
+type StlDocumentFormat string
+
+const (
+	StlDocumentFormatPlain    StlDocumentFormat = "plain"
+	StlDocumentFormatMarkdown StlDocumentFormat = "markdown"
+)
+
+// Aliases: Link preview, Rich link, URL message. Group: Other message types.
+// Usage: Map it to an RCS link preview, an Apple rich link or a Viber URL message.
+// Show a web page as a tappable preview; elsewhere a good candidate to simplify
+// into the URL in the body.
+type StlDocumentLink struct {
+	// Aliases: none. Group: Other message types. Usage: Map it to the previewed page's
+	// address. Open the page; never remove it.
+	URL string `json:"url" api:"required" format:"uri"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		URL         respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentLink) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentLink) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentLocation struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// latitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Latitude StlDocumentLocationLatitudeUnion `json:"latitude" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// longitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Longitude StlDocumentLocationLongitudeUnion `json:"longitude" api:"required"`
+	// Aliases: Venue address. Group: Location and contact. Usage: Map it to the
+	// place's address (a Telegram venue's address). Describe where the place is; drop
+	// it where a channel shows the pin only.
+	Address string `json:"address"`
+	// Aliases: Place name, Venue title. Group: Location and contact. Usage: Map it to
+	// the place's name (a Telegram venue's title). Name the place; drop it where a
+	// channel shows the pin only.
+	Name string `json:"name"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Latitude    respjson.Field
+		Longitude   respjson.Field
+		Address     respjson.Field
+		Name        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentLocation) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentLocation) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// StlDocumentLocationLatitudeUnion contains all possible properties and values
+// from [float64], [string].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfFloat OfString]
+type StlDocumentLocationLatitudeUnion struct {
+	// This field will be present if the value is a [float64] instead of an object.
+	OfFloat float64 `json:",inline"`
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	JSON     struct {
+		OfFloat  respjson.Field
+		OfString respjson.Field
+		raw      string
+	} `json:"-"`
+}
+
+func (u StlDocumentLocationLatitudeUnion) AsFloat() (v float64) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u StlDocumentLocationLatitudeUnion) AsString() (v string) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u StlDocumentLocationLatitudeUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *StlDocumentLocationLatitudeUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// StlDocumentLocationLongitudeUnion contains all possible properties and values
+// from [float64], [string].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfFloat OfString]
+type StlDocumentLocationLongitudeUnion struct {
+	// This field will be present if the value is a [float64] instead of an object.
+	OfFloat float64 `json:",inline"`
+	// This field will be present if the value is a [string] instead of an object.
+	OfString string `json:",inline"`
+	JSON     struct {
+		OfFloat  respjson.Field
+		OfString respjson.Field
+		raw      string
+	} `json:"-"`
+}
+
+func (u StlDocumentLocationLongitudeUnion) AsFloat() (v float64) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u StlDocumentLocationLongitudeUnion) AsString() (v string) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u StlDocumentLocationLongitudeUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *StlDocumentLocationLongitudeUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlDocumentMedia struct {
+	// Aliases: Picture, Photos (image); File (document); GIF (animation); Voice note
+	// (voice). Group: Media attachments. Usage: Read it to pick the channel's media
+	// kind. Show the file the right way; where a channel lacks the kind, fall back
+	// (voice and videoNote to audio and video, livePhoto to image, animation to video)
+	// or drop the item.
+	//
+	// Any of "image", "video", "audio", "document", "animation", "sticker", "voice",
+	// "videoNote", "livePhoto".
+	Type string `json:"type" api:"required"`
+	// Aliases: Media URL. Group: Media attachments. Usage: Read it to fetch or upload
+	// the file for the channel. Point to the file; never remove it. May be a variable
+	// alone ({{name}}) or contain variables, filled per send, so an approved template
+	// can send a different file each time.
+	URL any `json:"url" api:"required"`
+	// Aliases: Thumbnail. Group: Media attachments. Usage: Map it to the RCS thumbnail
+	// or the Viber video thumbnail. Show a preview while the file loads; drop it where
+	// a channel makes its own.
+	Thumbnail string `json:"thumbnail" format:"uri"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Type        respjson.Field
+		URL         respjson.Field
+		Thumbnail   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentMedia) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentMedia) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Limited-time offer. Group: Commerce and offers. Usage: Map it to the
+// WhatsApp limited-time offer's expiry date and countdown timer; elsewhere write
+// the expiry as a date in the body. Show how long an offer lasts; elsewhere a good
+// candidate to simplify into a date in the body.
+type StlDocumentOffer struct {
+	// Aliases: Countdown timer. Group: Commerce and offers. Usage: Map it to the
+	// offer's countdown timer (WhatsApp's has_expiration). Show the time left; false
+	// shows no expiry, and an offer without a countdown may leave out expiry.
+	Countdown bool `json:"countdown"`
+	// Aliases: Expiry date. Group: Commerce and offers. Usage: Map it to the offer's
+	// expiry date. Say when the offer ends. May be a variable ({{name}}) filled with
+	// an ISO 8601 date-time per send. Required unless countdown is false.
+	Expiry any `json:"expiry"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Countdown   respjson.Field
+		Expiry      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlDocumentOffer) RawJSON() string { return r.JSON.raw }
+func (r *StlDocumentOffer) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// One message written in STL. Shared properties work on every channel that has the
+// feature; x\_<channel> blocks hold features only one channel has. Channel limits
+// live in the descriptions, not in the shared properties, because they differ per
+// channel. Extension blocks do encode their channel's limits.
+//
+// The properties Body, StlVersion are required.
+type StlDocumentParam struct {
+	// Aliases: Body, SMS body, Text, Caption, Content, Description, Prompt, Paragraph.
+	// Group: Text and length limits. Usage: Map it to the channel's main text field
+	// (body, text, caption, card description or list prompt). Show the main message
+	// text; every channel supports it, so never remove it.
+	Body string `json:"body" api:"required"`
+	// Aliases: none. Group: none (document). Usage: Read it first to choose the
+	// parsing rules for the rest of the message. Never remove it.
+	//
+	// Any of "1.0".
+	StlVersion StlDocumentStlVersion `json:"stlVersion,omitzero" api:"required"`
+	// Aliases: Footer. Group: Footer. Usage: Map it to the WhatsApp footer. Show a
+	// short static note under the body; a good candidate for removal, or for folding
+	// into the body, elsewhere.
+	Footer param.Opt[string] `json:"footer,omitzero"`
+	// Aliases: Header, Bubble title. Group: Header. Usage: Map it to the WhatsApp text
+	// header, the RCS card title, or the Apple bubble title (on a text message, its
+	// bold subject). Show a short title above the body; a good candidate to fold into
+	// the first line of the body where a channel has no header.
+	Header param.Opt[string] `json:"header,omitzero"`
+	// Aliases: Subject, MMS subject. Group: Header. Usage: Map it to the MMS subject
+	// line. Show a short line above the message where the channel has a subject;
+	// channels without one ignore it, so never fold it into the body.
+	Subject param.Opt[string] `json:"subject,omitzero"`
+	// Aliases: Authentication template. Group: Payments and authentication. Usage: Map
+	// it to the WhatsApp authentication template or an RCS one-time code read by the
+	// SMS Retriever API. Give the recipient a one-time code; where a channel has no
+	// code feature, a good candidate to fall back to a code in the body.
+	Auth StlDocumentAuthParam `json:"auth,omitzero"`
+	// Aliases: Buttons, Suggestions, Suggested actions, Keyboards, CTA. Group: Buttons
+	// and suggested replies. Usage: Map each item to the channel's buttons,
+	// suggestions, keyboard or quick replies. Let the recipient reply or act in one
+	// tap; past a channel's limit, drop the last items first. Where a channel lacks a
+	// type, put its link, number or code in the body, or drop it.
+	Buttons []StlDocumentButtonParam `json:"buttons,omitzero"`
+	Card    StlDocumentCardParam     `json:"card,omitzero"`
+	// Aliases: Carousel, Media card carousel, Rich media, Slideshow. Group: Carousel.
+	// Usage: Map it to the WhatsApp media card carousel, the RCS carousel, the Viber
+	// carousel or a Telegram media group or slideshow. Show several cards to swipe
+	// through; where a channel has no carousel, a good candidate to cut to its first
+	// card or to turn into a list.
+	Carousel StlDocumentCarouselParam `json:"carousel,omitzero"`
+	Contact  StlDocumentContactParam  `json:"contact,omitzero"`
+	// Aliases: Formatting; Markdown (markdown). Group: Text formatting. Usage: Read it
+	// to turn STL marks in the text into the channel's markup. Where a channel has no
+	// formatting, strip the marks and keep the words; a good candidate to simplify to
+	// plain.
+	//
+	// Any of "plain", "markdown".
+	Format StlDocumentFormat `json:"format,omitzero"`
+	// Aliases: Link preview, Rich link, URL message. Group: Other message types.
+	// Usage: Map it to an RCS link preview, an Apple rich link or a Viber URL message.
+	// Show a web page as a tappable preview; elsewhere a good candidate to simplify
+	// into the URL in the body.
+	Link StlDocumentLinkParam `json:"link,omitzero"`
+	// Aliases: List message, List picker. Group: Lists and pickers. Usage: Map it to
+	// the Viber list message or the Apple list picker; the body is the list's prompt.
+	// Let the recipient pick from a menu; elsewhere a good candidate to simplify into
+	// reply buttons or numbered lines in the body.
+	List     StlListParam             `json:"list,omitzero"`
+	Location StlDocumentLocationParam `json:"location,omitzero"`
+	// Aliases: Media, Attachments, Header media, Media group. Group: Media
+	// attachments. Usage: Map each item to the channel's media field (header media,
+	// attachment, picture, file, or a Telegram media group). Show files with the
+	// message; where a channel takes fewer items, send the rest as messages of their
+	// own or drop them.
+	Media []StlDocumentMediaParam `json:"media,omitzero"`
+	// Aliases: Limited-time offer. Group: Commerce and offers. Usage: Map it to the
+	// WhatsApp limited-time offer's expiry date and countdown timer; elsewhere write
+	// the expiry as a date in the body. Show how long an offer lasts; elsewhere a good
+	// candidate to simplify into a date in the body.
+	Offer StlDocumentOfferParam `json:"offer,omitzero"`
+	// Aliases: Message template, Templates. Group: Approved templates and free-form
+	// messages. Usage: Map it to the channel's template object where one exists
+	// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
+	// free-form channels read only its variables. Leave it out for a free-form
+	// message.
+	Template StlTemplateParam `json:"template,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Authentication template. Group: Payments and authentication. Usage: Map
+// it to the WhatsApp authentication template or an RCS one-time code read by the
+// SMS Retriever API. Give the recipient a one-time code; where a channel has no
+// code feature, a good candidate to fall back to a code in the body.
+//
+// The properties Code, Method are required.
+type StlDocumentAuthParam struct {
+	// Aliases: OTP code. Group: Payments and authentication. Usage: Map it to the
+	// one-time code (on WhatsApp, the only variable). Give the recipient the code;
+	// never remove it.
+	Code string `json:"code" api:"required"`
+	// Aliases: OTP (otp). Group: Payments and authentication. Usage: Read it to choose
+	// the kind of authentication; STL 1.0 has one-time codes only. Never remove it.
+	//
+	// Any of "otp".
+	Method string `json:"method,omitzero" api:"required"`
+	// Aliases: Code expiration, Expiry note. Group: Payments and authentication.
+	// Usage: Map it to the expiry footer WhatsApp adds ("This code expires in 10
+	// minutes."). Say how long the code lasts; other channels ignore it, since their
+	// text is the body.
+	ExpiryMinutes param.Opt[int64] `json:"expiryMinutes,omitzero"`
+	// Aliases: Button label. Group: Payments and authentication. Usage: Map it to the
+	// label of the code button. Name the action; channels that set their own label
+	// ignore it.
+	Label param.Opt[string] `json:"label,omitzero"`
+	// Aliases: Security recommendation. Group: Payments and authentication. Usage: Map
+	// it to the security line WhatsApp adds after the code ("For your security, do not
+	// share this code."). Warn the recipient not to share the code; other channels
+	// ignore it, since their text is the body.
+	SecurityNote param.Opt[bool] `json:"securityNote,omitzero"`
+	// Aliases: Supported apps, Autofill apps. Group: Payments and authentication.
+	// Usage: Map it to WhatsApp's supported apps for a one-tap button. Needed for
+	// one-tap; other channels ignore it today.
+	Apps []StlDocumentAuthAppParam `json:"apps,omitzero"`
+	// Aliases: OTP button; Copy code (copyCode); One-tap (oneTap). Group: Payments and
+	// authentication. Usage: Map it to the WhatsApp authentication button type. Let
+	// the recipient copy or autofill the code in one tap; drop it on channels without
+	// code buttons.
+	//
+	// Any of "copyCode", "oneTap".
+	Delivery string `json:"delivery,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentAuthParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentAuthParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentAuthParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentAuthParam](
+		"method", "otp",
+	)
+	apijson.RegisterFieldValidator[StlDocumentAuthParam](
+		"delivery", "copyCode", "oneTap",
+	)
+}
+
+// The properties PackageName, SignatureHash are required.
+type StlDocumentAuthAppParam struct {
+	// Aliases: Package name. Group: Payments and authentication. Usage: Map it to the
+	// Android package name of the app that fills in the code. Name the app; never
+	// remove it.
+	PackageName string `json:"packageName" api:"required"`
+	// Aliases: App signature hash. Group: Payments and authentication. Usage: Map it
+	// to the app's 11-character signing-key hash, the one Android's SMS Retriever
+	// uses. Prove the app is the one named; never remove it.
+	SignatureHash string `json:"signatureHash" api:"required"`
+	paramObj
+}
+
+func (r StlDocumentAuthAppParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentAuthAppParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentAuthAppParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties Label, Type are required.
+type StlDocumentButtonParam struct {
+	// Aliases: Button label. Group: Buttons and suggested replies. Usage: Map it to
+	// the button's text. Name the action; never remove it, and shorten it to the
+	// channel's limit (25 on WhatsApp and RCS, 30 on Viber).
+	Label string `json:"label" api:"required"`
+	// Aliases: Quick reply, Suggested reply, Callback (reply); URL button, Open URL,
+	// Mini App, Web app (url); Phone number, Dial (call); Copy code, Copy-text, Coupon
+	// code (copyCode); Share location, Request location (shareLocation); View location
+	// (viewLocation); Create calendar event (calendar); WhatsApp Flow (flow). Group:
+	// Buttons and suggested replies. Usage: Read it to pick the channel's button kind.
+	// Do the right thing on tap; drop the button where a channel lacks the kind.
+	//
+	// Any of "reply", "url", "call", "copyCode", "shareLocation", "viewLocation",
+	// "calendar", "flow".
+	Type string `json:"type,omitzero" api:"required"`
+	// Aliases: Code. Group: Buttons and suggested replies. Usage: Map it to the code a
+	// copyCode button copies (WhatsApp up to 20 characters). Put the code on the
+	// clipboard; required for copyCode.
+	Code param.Opt[string] `json:"code,omitzero"`
+	// Aliases: Flow ID. Group: Buttons and suggested replies. Usage: Map it to the
+	// flow_id of a WhatsApp FLOW button: the id WhatsApp Manager shows for a Flow
+	// published on the WhatsApp account that sends the template. Open the Flow;
+	// required for flow. Only WhatsApp shows a flow button; drop it on every other
+	// channel.
+	FlowID param.Opt[string] `json:"flowId,omitzero"`
+	// Aliases: Postback data, Callback data. Group: Buttons and suggested replies.
+	// Usage: Send it back when a reply button is tapped (RCS up to 2,048 characters;
+	// Telegram 1–64 bytes). Tell the replies apart; where a channel sends back the
+	// label only, a good candidate to remove.
+	Payload param.Opt[string] `json:"payload,omitzero"`
+	// Aliases: Number. Group: Buttons and suggested replies. Usage: Map it to the
+	// number a call button dials (WhatsApp 20 characters). Start a phone call;
+	// required for call.
+	Phone param.Opt[string] `json:"phone,omitzero"`
+	// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+	// the event an RCS create-calendar-event action adds. Save the event to the
+	// recipient's calendar; required for calendar.
+	Event    StlDocumentButtonEventParam    `json:"event,omitzero"`
+	Location StlDocumentButtonLocationParam `json:"location,omitzero"`
+	// Aliases: Webview (webview). Group: Buttons and suggested replies. Usage: Map it
+	// to the RCS browser or webview choice, or a Telegram Mini App for webview. Open
+	// the page in a browser or inside the chat; where a channel opens a browser only,
+	// a good candidate to remove.
+	//
+	// Any of "browser", "webview".
+	Open string `json:"open,omitzero"`
+	// Aliases: Webview mode. Group: Buttons and suggested replies. Usage: Map it to
+	// the RCS webview mode. Size the in-chat page; drop it on every other channel.
+	//
+	// Any of "full", "half", "tall".
+	Size string `json:"size,omitzero"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// address a url button opens (WhatsApp up to 2,000 characters with 1 variable at
+	// the end; Viber 1,000). Open the page; required for url.
+	URL any `json:"url,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentButtonParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentButtonParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentButtonParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentButtonParam](
+		"type", "reply", "url", "call", "copyCode", "shareLocation", "viewLocation", "calendar", "flow",
+	)
+	apijson.RegisterFieldValidator[StlDocumentButtonParam](
+		"open", "browser", "webview",
+	)
+	apijson.RegisterFieldValidator[StlDocumentButtonParam](
+		"size", "full", "half", "tall",
+	)
+}
+
+// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+// the event an RCS create-calendar-event action adds. Save the event to the
+// recipient's calendar; required for calendar.
+//
+// The properties End, Start, Title are required.
+type StlDocumentButtonEventParam struct {
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's end time. Place the event in the calendar; never remove it.
+	End time.Time `json:"end" api:"required" format:"date-time"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's start time. Place the event in the calendar; never remove it.
+	Start time.Time `json:"start" api:"required" format:"date-time"`
+	// Aliases: Event title. Group: Buttons and suggested replies. Usage: Map it to the
+	// event title (RCS up to 100 characters). Name the event; never remove it.
+	Title string `json:"title" api:"required"`
+	// Aliases: Event description. Group: Buttons and suggested replies. Usage: Map it
+	// to the event description (RCS up to 500 characters). Describe the event; a good
+	// candidate to remove when space is short.
+	Body param.Opt[string] `json:"body,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentButtonEventParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentButtonEventParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentButtonEventParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties Latitude, Longitude are required.
+type StlDocumentButtonLocationParam struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// latitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Latitude StlDocumentButtonLocationLatitudeUnionParam `json:"latitude,omitzero" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// longitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Longitude StlDocumentButtonLocationLongitudeUnionParam `json:"longitude,omitzero" api:"required"`
+	// Aliases: Venue address. Group: Location and contact. Usage: Map it to the
+	// place's address (a Telegram venue's address). Describe where the place is; drop
+	// it where a channel shows the pin only.
+	Address param.Opt[string] `json:"address,omitzero"`
+	// Aliases: Place name, Venue title. Group: Location and contact. Usage: Map it to
+	// the place's name (a Telegram venue's title). Name the place; drop it where a
+	// channel shows the pin only.
+	Name param.Opt[string] `json:"name,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentButtonLocationParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentButtonLocationParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentButtonLocationParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type StlDocumentButtonLocationLatitudeUnionParam struct {
+	OfFloat  param.Opt[float64] `json:",omitzero,inline"`
+	OfString param.Opt[string]  `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u StlDocumentButtonLocationLatitudeUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfFloat, u.OfString)
+}
+func (u *StlDocumentButtonLocationLatitudeUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type StlDocumentButtonLocationLongitudeUnionParam struct {
+	OfFloat  param.Opt[float64] `json:",omitzero,inline"`
+	OfString param.Opt[string]  `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u StlDocumentButtonLocationLongitudeUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfFloat, u.OfString)
+}
+func (u *StlDocumentButtonLocationLongitudeUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+type StlDocumentCardParam struct {
+	// Aliases: Card body. Group: Rich card. Usage: Map it to the card text (RCS
+	// description 2,000; WhatsApp card body 160; Viber content 1,000, 200
+	// recommended). Describe the card; shorten it to the channel's limit.
+	Body param.Opt[string] `json:"body,omitzero"`
+	// Aliases: Title, Card title. Group: Rich card. Usage: Map it to the card title
+	// (RCS 200 characters; Viber 38). Name the card; a good candidate to fold into the
+	// card text where a channel has no card title (WhatsApp).
+	Title param.Opt[string] `json:"title,omitzero"`
+	// Aliases: Card buttons, Card suggestions. Group: Rich card. Usage: Map each item
+	// to a card button (RCS up to 4, WhatsApp carousel up to 2). Let the recipient act
+	// on this card; past the limit, drop the last items.
+	Buttons []StlDocumentCardButtonParam `json:"buttons,omitzero"`
+	// Aliases: Card layout. Group: Rich card. Usage: Map it to the RCS standalone
+	// card's orientation and media height. Arrange the card; drop it on every other
+	// channel.
+	Layout StlDocumentCardLayoutParam `json:"layout,omitzero"`
+	Media  StlDocumentCardMediaParam  `json:"media,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCardParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCardParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCardParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties Label, Type are required.
+type StlDocumentCardButtonParam struct {
+	// Aliases: Button label. Group: Buttons and suggested replies. Usage: Map it to
+	// the button's text. Name the action; never remove it, and shorten it to the
+	// channel's limit (25 on WhatsApp and RCS, 30 on Viber).
+	Label string `json:"label" api:"required"`
+	// Aliases: Quick reply, Suggested reply, Callback (reply); URL button, Open URL,
+	// Mini App, Web app (url); Phone number, Dial (call); Copy code, Copy-text, Coupon
+	// code (copyCode); Share location, Request location (shareLocation); View location
+	// (viewLocation); Create calendar event (calendar); WhatsApp Flow (flow). Group:
+	// Buttons and suggested replies. Usage: Read it to pick the channel's button kind.
+	// Do the right thing on tap; drop the button where a channel lacks the kind.
+	//
+	// Any of "reply", "url", "call", "copyCode", "shareLocation", "viewLocation",
+	// "calendar", "flow".
+	Type string `json:"type,omitzero" api:"required"`
+	// Aliases: Code. Group: Buttons and suggested replies. Usage: Map it to the code a
+	// copyCode button copies (WhatsApp up to 20 characters). Put the code on the
+	// clipboard; required for copyCode.
+	Code param.Opt[string] `json:"code,omitzero"`
+	// Aliases: Flow ID. Group: Buttons and suggested replies. Usage: Map it to the
+	// flow_id of a WhatsApp FLOW button: the id WhatsApp Manager shows for a Flow
+	// published on the WhatsApp account that sends the template. Open the Flow;
+	// required for flow. Only WhatsApp shows a flow button; drop it on every other
+	// channel.
+	FlowID param.Opt[string] `json:"flowId,omitzero"`
+	// Aliases: Postback data, Callback data. Group: Buttons and suggested replies.
+	// Usage: Send it back when a reply button is tapped (RCS up to 2,048 characters;
+	// Telegram 1–64 bytes). Tell the replies apart; where a channel sends back the
+	// label only, a good candidate to remove.
+	Payload param.Opt[string] `json:"payload,omitzero"`
+	// Aliases: Number. Group: Buttons and suggested replies. Usage: Map it to the
+	// number a call button dials (WhatsApp 20 characters). Start a phone call;
+	// required for call.
+	Phone param.Opt[string] `json:"phone,omitzero"`
+	// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+	// the event an RCS create-calendar-event action adds. Save the event to the
+	// recipient's calendar; required for calendar.
+	Event    StlDocumentCardButtonEventParam    `json:"event,omitzero"`
+	Location StlDocumentCardButtonLocationParam `json:"location,omitzero"`
+	// Aliases: Webview (webview). Group: Buttons and suggested replies. Usage: Map it
+	// to the RCS browser or webview choice, or a Telegram Mini App for webview. Open
+	// the page in a browser or inside the chat; where a channel opens a browser only,
+	// a good candidate to remove.
+	//
+	// Any of "browser", "webview".
+	Open string `json:"open,omitzero"`
+	// Aliases: Webview mode. Group: Buttons and suggested replies. Usage: Map it to
+	// the RCS webview mode. Size the in-chat page; drop it on every other channel.
+	//
+	// Any of "full", "half", "tall".
+	Size string `json:"size,omitzero"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// address a url button opens (WhatsApp up to 2,000 characters with 1 variable at
+	// the end; Viber 1,000). Open the page; required for url.
+	URL any `json:"url,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCardButtonParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCardButtonParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCardButtonParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentCardButtonParam](
+		"type", "reply", "url", "call", "copyCode", "shareLocation", "viewLocation", "calendar", "flow",
+	)
+	apijson.RegisterFieldValidator[StlDocumentCardButtonParam](
+		"open", "browser", "webview",
+	)
+	apijson.RegisterFieldValidator[StlDocumentCardButtonParam](
+		"size", "full", "half", "tall",
+	)
+}
+
+// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+// the event an RCS create-calendar-event action adds. Save the event to the
+// recipient's calendar; required for calendar.
+//
+// The properties End, Start, Title are required.
+type StlDocumentCardButtonEventParam struct {
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's end time. Place the event in the calendar; never remove it.
+	End time.Time `json:"end" api:"required" format:"date-time"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's start time. Place the event in the calendar; never remove it.
+	Start time.Time `json:"start" api:"required" format:"date-time"`
+	// Aliases: Event title. Group: Buttons and suggested replies. Usage: Map it to the
+	// event title (RCS up to 100 characters). Name the event; never remove it.
+	Title string `json:"title" api:"required"`
+	// Aliases: Event description. Group: Buttons and suggested replies. Usage: Map it
+	// to the event description (RCS up to 500 characters). Describe the event; a good
+	// candidate to remove when space is short.
+	Body param.Opt[string] `json:"body,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCardButtonEventParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCardButtonEventParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCardButtonEventParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties Latitude, Longitude are required.
+type StlDocumentCardButtonLocationParam struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// latitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Latitude StlDocumentCardButtonLocationLatitudeUnionParam `json:"latitude,omitzero" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// longitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Longitude StlDocumentCardButtonLocationLongitudeUnionParam `json:"longitude,omitzero" api:"required"`
+	// Aliases: Venue address. Group: Location and contact. Usage: Map it to the
+	// place's address (a Telegram venue's address). Describe where the place is; drop
+	// it where a channel shows the pin only.
+	Address param.Opt[string] `json:"address,omitzero"`
+	// Aliases: Place name, Venue title. Group: Location and contact. Usage: Map it to
+	// the place's name (a Telegram venue's title). Name the place; drop it where a
+	// channel shows the pin only.
+	Name param.Opt[string] `json:"name,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCardButtonLocationParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCardButtonLocationParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCardButtonLocationParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type StlDocumentCardButtonLocationLatitudeUnionParam struct {
+	OfFloat  param.Opt[float64] `json:",omitzero,inline"`
+	OfString param.Opt[string]  `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u StlDocumentCardButtonLocationLatitudeUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfFloat, u.OfString)
+}
+func (u *StlDocumentCardButtonLocationLatitudeUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type StlDocumentCardButtonLocationLongitudeUnionParam struct {
+	OfFloat  param.Opt[float64] `json:",omitzero,inline"`
+	OfString param.Opt[string]  `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u StlDocumentCardButtonLocationLongitudeUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfFloat, u.OfString)
+}
+func (u *StlDocumentCardButtonLocationLongitudeUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// Aliases: Card layout. Group: Rich card. Usage: Map it to the RCS standalone
+// card's orientation and media height. Arrange the card; drop it on every other
+// channel.
+type StlDocumentCardLayoutParam struct {
+	// Aliases: Media height. Group: Rich card. Usage: Map it to the RCS media height
+	// (short 112, medium 168, tall 264 DP). Size the card's media; drop it elsewhere.
+	//
+	// Any of "short", "medium", "tall".
+	MediaHeight string `json:"mediaHeight,omitzero"`
+	// Aliases: Card orientation. Group: Rich card. Usage: Map it to the RCS card
+	// orientation. Put the media above or beside the text; drop it elsewhere.
+	//
+	// Any of "vertical", "horizontal".
+	Orientation string `json:"orientation,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCardLayoutParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCardLayoutParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCardLayoutParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentCardLayoutParam](
+		"mediaHeight", "short", "medium", "tall",
+	)
+	apijson.RegisterFieldValidator[StlDocumentCardLayoutParam](
+		"orientation", "vertical", "horizontal",
+	)
+}
+
+// The properties Type, URL are required.
+type StlDocumentCardMediaParam struct {
+	// Aliases: Picture, Photos (image); File (document); GIF (animation); Voice note
+	// (voice). Group: Media attachments. Usage: Read it to pick the channel's media
+	// kind. Show the file the right way; where a channel lacks the kind, fall back
+	// (voice and videoNote to audio and video, livePhoto to image, animation to video)
+	// or drop the item.
+	//
+	// Any of "image", "video", "audio", "document", "animation", "sticker", "voice",
+	// "videoNote", "livePhoto".
+	Type string `json:"type,omitzero" api:"required"`
+	// Aliases: Media URL. Group: Media attachments. Usage: Read it to fetch or upload
+	// the file for the channel. Point to the file; never remove it. May be a variable
+	// alone ({{name}}) or contain variables, filled per send, so an approved template
+	// can send a different file each time.
+	URL any `json:"url,omitzero" api:"required"`
+	// Aliases: Thumbnail. Group: Media attachments. Usage: Map it to the RCS thumbnail
+	// or the Viber video thumbnail. Show a preview while the file loads; drop it where
+	// a channel makes its own.
+	Thumbnail param.Opt[string] `json:"thumbnail,omitzero" format:"uri"`
+	paramObj
+}
+
+func (r StlDocumentCardMediaParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCardMediaParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCardMediaParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentCardMediaParam](
+		"type", "image", "video", "audio", "document", "animation", "sticker", "voice", "videoNote", "livePhoto",
+	)
+}
+
+// Aliases: Carousel, Media card carousel, Rich media, Slideshow. Group: Carousel.
+// Usage: Map it to the WhatsApp media card carousel, the RCS carousel, the Viber
+// carousel or a Telegram media group or slideshow. Show several cards to swipe
+// through; where a channel has no carousel, a good candidate to cut to its first
+// card or to turn into a list.
+//
+// The property Cards is required.
+type StlDocumentCarouselParam struct {
+	// Aliases: Cards. Group: Carousel. Usage: Map each item to one carousel card, in
+	// order. Show one swipeable card per item; past a channel's count (Viber 2–5),
+	// drop the last cards.
+	Cards []StlDocumentCarouselCardParam `json:"cards,omitzero" api:"required"`
+	// Aliases: Card width. Group: Carousel. Usage: Map it to the RCS carousel card
+	// width (small 180 DP, medium 296 DP). Size the cards; drop it on every other
+	// channel.
+	//
+	// Any of "small", "medium".
+	Width string `json:"width,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCarouselParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCarouselParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCarouselParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentCarouselParam](
+		"width", "small", "medium",
+	)
+}
+
+type StlDocumentCarouselCardParam struct {
+	// Aliases: Card body. Group: Rich card. Usage: Map it to the card text (RCS
+	// description 2,000; WhatsApp card body 160; Viber content 1,000, 200
+	// recommended). Describe the card; shorten it to the channel's limit.
+	Body param.Opt[string] `json:"body,omitzero"`
+	// Aliases: Title, Card title. Group: Rich card. Usage: Map it to the card title
+	// (RCS 200 characters; Viber 38). Name the card; a good candidate to fold into the
+	// card text where a channel has no card title (WhatsApp).
+	Title param.Opt[string] `json:"title,omitzero"`
+	// Aliases: Card buttons, Card suggestions. Group: Rich card. Usage: Map each item
+	// to a card button (RCS up to 4, WhatsApp carousel up to 2). Let the recipient act
+	// on this card; past the limit, drop the last items.
+	Buttons []StlDocumentCarouselCardButtonParam `json:"buttons,omitzero"`
+	Media   StlDocumentCarouselCardMediaParam    `json:"media,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCarouselCardParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCarouselCardParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCarouselCardParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties Label, Type are required.
+type StlDocumentCarouselCardButtonParam struct {
+	// Aliases: Button label. Group: Buttons and suggested replies. Usage: Map it to
+	// the button's text. Name the action; never remove it, and shorten it to the
+	// channel's limit (25 on WhatsApp and RCS, 30 on Viber).
+	Label string `json:"label" api:"required"`
+	// Aliases: Quick reply, Suggested reply, Callback (reply); URL button, Open URL,
+	// Mini App, Web app (url); Phone number, Dial (call); Copy code, Copy-text, Coupon
+	// code (copyCode); Share location, Request location (shareLocation); View location
+	// (viewLocation); Create calendar event (calendar); WhatsApp Flow (flow). Group:
+	// Buttons and suggested replies. Usage: Read it to pick the channel's button kind.
+	// Do the right thing on tap; drop the button where a channel lacks the kind.
+	//
+	// Any of "reply", "url", "call", "copyCode", "shareLocation", "viewLocation",
+	// "calendar", "flow".
+	Type string `json:"type,omitzero" api:"required"`
+	// Aliases: Code. Group: Buttons and suggested replies. Usage: Map it to the code a
+	// copyCode button copies (WhatsApp up to 20 characters). Put the code on the
+	// clipboard; required for copyCode.
+	Code param.Opt[string] `json:"code,omitzero"`
+	// Aliases: Flow ID. Group: Buttons and suggested replies. Usage: Map it to the
+	// flow_id of a WhatsApp FLOW button: the id WhatsApp Manager shows for a Flow
+	// published on the WhatsApp account that sends the template. Open the Flow;
+	// required for flow. Only WhatsApp shows a flow button; drop it on every other
+	// channel.
+	FlowID param.Opt[string] `json:"flowId,omitzero"`
+	// Aliases: Postback data, Callback data. Group: Buttons and suggested replies.
+	// Usage: Send it back when a reply button is tapped (RCS up to 2,048 characters;
+	// Telegram 1–64 bytes). Tell the replies apart; where a channel sends back the
+	// label only, a good candidate to remove.
+	Payload param.Opt[string] `json:"payload,omitzero"`
+	// Aliases: Number. Group: Buttons and suggested replies. Usage: Map it to the
+	// number a call button dials (WhatsApp 20 characters). Start a phone call;
+	// required for call.
+	Phone param.Opt[string] `json:"phone,omitzero"`
+	// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+	// the event an RCS create-calendar-event action adds. Save the event to the
+	// recipient's calendar; required for calendar.
+	Event    StlDocumentCarouselCardButtonEventParam    `json:"event,omitzero"`
+	Location StlDocumentCarouselCardButtonLocationParam `json:"location,omitzero"`
+	// Aliases: Webview (webview). Group: Buttons and suggested replies. Usage: Map it
+	// to the RCS browser or webview choice, or a Telegram Mini App for webview. Open
+	// the page in a browser or inside the chat; where a channel opens a browser only,
+	// a good candidate to remove.
+	//
+	// Any of "browser", "webview".
+	Open string `json:"open,omitzero"`
+	// Aliases: Webview mode. Group: Buttons and suggested replies. Usage: Map it to
+	// the RCS webview mode. Size the in-chat page; drop it on every other channel.
+	//
+	// Any of "full", "half", "tall".
+	Size string `json:"size,omitzero"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// address a url button opens (WhatsApp up to 2,000 characters with 1 variable at
+	// the end; Viber 1,000). Open the page; required for url.
+	URL any `json:"url,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCarouselCardButtonParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCarouselCardButtonParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCarouselCardButtonParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentCarouselCardButtonParam](
+		"type", "reply", "url", "call", "copyCode", "shareLocation", "viewLocation", "calendar", "flow",
+	)
+	apijson.RegisterFieldValidator[StlDocumentCarouselCardButtonParam](
+		"open", "browser", "webview",
+	)
+	apijson.RegisterFieldValidator[StlDocumentCarouselCardButtonParam](
+		"size", "full", "half", "tall",
+	)
+}
+
+// Aliases: Calendar event. Group: Buttons and suggested replies. Usage: Map it to
+// the event an RCS create-calendar-event action adds. Save the event to the
+// recipient's calendar; required for calendar.
+//
+// The properties End, Start, Title are required.
+type StlDocumentCarouselCardButtonEventParam struct {
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's end time. Place the event in the calendar; never remove it.
+	End time.Time `json:"end" api:"required" format:"date-time"`
+	// Aliases: none. Group: Buttons and suggested replies. Usage: Map it to the
+	// event's start time. Place the event in the calendar; never remove it.
+	Start time.Time `json:"start" api:"required" format:"date-time"`
+	// Aliases: Event title. Group: Buttons and suggested replies. Usage: Map it to the
+	// event title (RCS up to 100 characters). Name the event; never remove it.
+	Title string `json:"title" api:"required"`
+	// Aliases: Event description. Group: Buttons and suggested replies. Usage: Map it
+	// to the event description (RCS up to 500 characters). Describe the event; a good
+	// candidate to remove when space is short.
+	Body param.Opt[string] `json:"body,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCarouselCardButtonEventParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCarouselCardButtonEventParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCarouselCardButtonEventParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties Latitude, Longitude are required.
+type StlDocumentCarouselCardButtonLocationParam struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// latitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Latitude StlDocumentCarouselCardButtonLocationLatitudeUnionParam `json:"latitude,omitzero" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// longitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Longitude StlDocumentCarouselCardButtonLocationLongitudeUnionParam `json:"longitude,omitzero" api:"required"`
+	// Aliases: Venue address. Group: Location and contact. Usage: Map it to the
+	// place's address (a Telegram venue's address). Describe where the place is; drop
+	// it where a channel shows the pin only.
+	Address param.Opt[string] `json:"address,omitzero"`
+	// Aliases: Place name, Venue title. Group: Location and contact. Usage: Map it to
+	// the place's name (a Telegram venue's title). Name the place; drop it where a
+	// channel shows the pin only.
+	Name param.Opt[string] `json:"name,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentCarouselCardButtonLocationParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCarouselCardButtonLocationParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCarouselCardButtonLocationParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type StlDocumentCarouselCardButtonLocationLatitudeUnionParam struct {
+	OfFloat  param.Opt[float64] `json:",omitzero,inline"`
+	OfString param.Opt[string]  `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u StlDocumentCarouselCardButtonLocationLatitudeUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfFloat, u.OfString)
+}
+func (u *StlDocumentCarouselCardButtonLocationLatitudeUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type StlDocumentCarouselCardButtonLocationLongitudeUnionParam struct {
+	OfFloat  param.Opt[float64] `json:",omitzero,inline"`
+	OfString param.Opt[string]  `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u StlDocumentCarouselCardButtonLocationLongitudeUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfFloat, u.OfString)
+}
+func (u *StlDocumentCarouselCardButtonLocationLongitudeUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// The properties Type, URL are required.
+type StlDocumentCarouselCardMediaParam struct {
+	// Aliases: Picture, Photos (image); File (document); GIF (animation); Voice note
+	// (voice). Group: Media attachments. Usage: Read it to pick the channel's media
+	// kind. Show the file the right way; where a channel lacks the kind, fall back
+	// (voice and videoNote to audio and video, livePhoto to image, animation to video)
+	// or drop the item.
+	//
+	// Any of "image", "video", "audio", "document", "animation", "sticker", "voice",
+	// "videoNote", "livePhoto".
+	Type string `json:"type,omitzero" api:"required"`
+	// Aliases: Media URL. Group: Media attachments. Usage: Read it to fetch or upload
+	// the file for the channel. Point to the file; never remove it. May be a variable
+	// alone ({{name}}) or contain variables, filled per send, so an approved template
+	// can send a different file each time.
+	URL any `json:"url,omitzero" api:"required"`
+	// Aliases: Thumbnail. Group: Media attachments. Usage: Map it to the RCS thumbnail
+	// or the Viber video thumbnail. Show a preview while the file loads; drop it where
+	// a channel makes its own.
+	Thumbnail param.Opt[string] `json:"thumbnail,omitzero" format:"uri"`
+	paramObj
+}
+
+func (r StlDocumentCarouselCardMediaParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentCarouselCardMediaParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentCarouselCardMediaParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentCarouselCardMediaParam](
+		"type", "image", "video", "audio", "document", "animation", "sticker", "voice", "videoNote", "livePhoto",
+	)
+}
+
+// The property Name is required.
+type StlDocumentContactParam struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the contact card's
+	// name. Name the contact; never remove it.
+	Name string `json:"name" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the contact card's
+	// phone number. Let the recipient save or call the number; keep it where the
+	// channel's card takes one.
+	Phone param.Opt[string] `json:"phone,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentContactParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentContactParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentContactParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Link preview, Rich link, URL message. Group: Other message types.
+// Usage: Map it to an RCS link preview, an Apple rich link or a Viber URL message.
+// Show a web page as a tappable preview; elsewhere a good candidate to simplify
+// into the URL in the body.
+//
+// The property URL is required.
+type StlDocumentLinkParam struct {
+	// Aliases: none. Group: Other message types. Usage: Map it to the previewed page's
+	// address. Open the page; never remove it.
+	URL string `json:"url" api:"required" format:"uri"`
+	paramObj
+}
+
+func (r StlDocumentLinkParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentLinkParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentLinkParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties Latitude, Longitude are required.
+type StlDocumentLocationParam struct {
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// latitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Latitude StlDocumentLocationLatitudeUnionParam `json:"latitude,omitzero" api:"required"`
+	// Aliases: none. Group: Location and contact. Usage: Map it to the location's
+	// longitude. Place the pin; never remove it. May be a variable ({{name}}) filled
+	// with a number per send.
+	Longitude StlDocumentLocationLongitudeUnionParam `json:"longitude,omitzero" api:"required"`
+	// Aliases: Venue address. Group: Location and contact. Usage: Map it to the
+	// place's address (a Telegram venue's address). Describe where the place is; drop
+	// it where a channel shows the pin only.
+	Address param.Opt[string] `json:"address,omitzero"`
+	// Aliases: Place name, Venue title. Group: Location and contact. Usage: Map it to
+	// the place's name (a Telegram venue's title). Name the place; drop it where a
+	// channel shows the pin only.
+	Name param.Opt[string] `json:"name,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentLocationParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentLocationParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentLocationParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type StlDocumentLocationLatitudeUnionParam struct {
+	OfFloat  param.Opt[float64] `json:",omitzero,inline"`
+	OfString param.Opt[string]  `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u StlDocumentLocationLatitudeUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfFloat, u.OfString)
+}
+func (u *StlDocumentLocationLatitudeUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type StlDocumentLocationLongitudeUnionParam struct {
+	OfFloat  param.Opt[float64] `json:",omitzero,inline"`
+	OfString param.Opt[string]  `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u StlDocumentLocationLongitudeUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfFloat, u.OfString)
+}
+func (u *StlDocumentLocationLongitudeUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// The properties Type, URL are required.
+type StlDocumentMediaParam struct {
+	// Aliases: Picture, Photos (image); File (document); GIF (animation); Voice note
+	// (voice). Group: Media attachments. Usage: Read it to pick the channel's media
+	// kind. Show the file the right way; where a channel lacks the kind, fall back
+	// (voice and videoNote to audio and video, livePhoto to image, animation to video)
+	// or drop the item.
+	//
+	// Any of "image", "video", "audio", "document", "animation", "sticker", "voice",
+	// "videoNote", "livePhoto".
+	Type string `json:"type,omitzero" api:"required"`
+	// Aliases: Media URL. Group: Media attachments. Usage: Read it to fetch or upload
+	// the file for the channel. Point to the file; never remove it. May be a variable
+	// alone ({{name}}) or contain variables, filled per send, so an approved template
+	// can send a different file each time.
+	URL any `json:"url,omitzero" api:"required"`
+	// Aliases: Thumbnail. Group: Media attachments. Usage: Map it to the RCS thumbnail
+	// or the Viber video thumbnail. Show a preview while the file loads; drop it where
+	// a channel makes its own.
+	Thumbnail param.Opt[string] `json:"thumbnail,omitzero" format:"uri"`
+	paramObj
+}
+
+func (r StlDocumentMediaParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentMediaParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentMediaParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[StlDocumentMediaParam](
+		"type", "image", "video", "audio", "document", "animation", "sticker", "voice", "videoNote", "livePhoto",
+	)
+}
+
+// Aliases: Limited-time offer. Group: Commerce and offers. Usage: Map it to the
+// WhatsApp limited-time offer's expiry date and countdown timer; elsewhere write
+// the expiry as a date in the body. Show how long an offer lasts; elsewhere a good
+// candidate to simplify into a date in the body.
+type StlDocumentOfferParam struct {
+	// Aliases: Countdown timer. Group: Commerce and offers. Usage: Map it to the
+	// offer's countdown timer (WhatsApp's has_expiration). Show the time left; false
+	// shows no expiry, and an offer without a countdown may leave out expiry.
+	Countdown param.Opt[bool] `json:"countdown,omitzero"`
+	// Aliases: Expiry date. Group: Commerce and offers. Usage: Map it to the offer's
+	// expiry date. Say when the offer ends. May be a variable ({{name}}) filled with
+	// an ISO 8601 date-time per send. Required unless countdown is false.
+	Expiry any `json:"expiry,omitzero"`
+	paramObj
+}
+
+func (r StlDocumentOfferParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlDocumentOfferParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlDocumentOfferParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: List message, List picker. Group: Lists and pickers. Usage: Map it to
+// the Viber list message or the Apple list picker; the body is the list's prompt.
+// Let the recipient pick from a menu; elsewhere a good candidate to simplify into
+// reply buttons or numbered lines in the body.
+type StlList struct {
+	// Aliases: Sections. Group: Lists and pickers. Usage: Map each item to an Apple
+	// list picker section; Viber takes one section. Group the options; merge them into
+	// one section where a channel has no sections.
+	Sections []StlListSection `json:"sections" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Sections    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlList) RawJSON() string { return r.JSON.raw }
+func (r *StlList) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this StlList to a StlListParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// StlListParam.Overrides()
+func (r StlList) ToParam() StlListParam {
+	return param.Override[StlListParam](json.RawMessage(r.RawJSON()))
+}
+
+type StlListSection struct {
+	// Aliases: Selectable replies, Items. Group: Lists and pickers. Usage: Map each
+	// item to one list option. Show the options to pick from; past a channel's count
+	// (Viber 2–5), drop the last items.
+	Items []StlListSectionItem `json:"items" api:"required"`
+	// Aliases: Multi-select. Group: Lists and pickers. Usage: Map it to the Apple
+	// per-section multi-select flag. Let the recipient pick more than one option;
+	// where a channel allows one pick only, a good candidate to remove.
+	Multiple bool `json:"multiple"`
+	// Aliases: Section title. Group: Lists and pickers. Usage: Map it to the Apple
+	// list picker section title. Name a group of options; drop it where a channel has
+	// no sections.
+	Title string `json:"title"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Items       respjson.Field
+		Multiple    respjson.Field
+		Title       respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlListSection) RawJSON() string { return r.JSON.raw }
+func (r *StlListSection) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type StlListSectionItem struct {
+	// Aliases: none. Group: Lists and pickers. Usage: Send it back as the answer when
+	// the option is picked. Keep it on every channel that has lists.
+	ID string `json:"id" api:"required"`
+	// Aliases: Item title. Group: Lists and pickers. Usage: Map it to the option's
+	// text. Name the option; never remove it.
+	Title string `json:"title" api:"required"`
+	// Aliases: Item image. Group: Lists and pickers. Usage: Map it to the Apple list
+	// picker item image (60×60 pt, 180 px @3x). Show a picture beside the option; drop
+	// it on Viber.
+	Image string `json:"image" format:"uri"`
+	// Aliases: Item subtitle. Group: Lists and pickers. Usage: Map it to the WhatsApp
+	// list row description (72 characters) or the Apple list picker item subtitle. Add
+	// a second line to the option; drop it on Viber.
+	Subtitle string `json:"subtitle"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Title       respjson.Field
+		Image       respjson.Field
+		Subtitle    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlListSectionItem) RawJSON() string { return r.JSON.raw }
+func (r *StlListSectionItem) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: List message, List picker. Group: Lists and pickers. Usage: Map it to
+// the Viber list message or the Apple list picker; the body is the list's prompt.
+// Let the recipient pick from a menu; elsewhere a good candidate to simplify into
+// reply buttons or numbered lines in the body.
+//
+// The property Sections is required.
+type StlListParam struct {
+	// Aliases: Sections. Group: Lists and pickers. Usage: Map each item to an Apple
+	// list picker section; Viber takes one section. Group the options; merge them into
+	// one section where a channel has no sections.
+	Sections []StlListSectionParam `json:"sections,omitzero" api:"required"`
+	paramObj
+}
+
+func (r StlListParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlListParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlListParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The property Items is required.
+type StlListSectionParam struct {
+	// Aliases: Selectable replies, Items. Group: Lists and pickers. Usage: Map each
+	// item to one list option. Show the options to pick from; past a channel's count
+	// (Viber 2–5), drop the last items.
+	Items []StlListSectionItemParam `json:"items,omitzero" api:"required"`
+	// Aliases: Multi-select. Group: Lists and pickers. Usage: Map it to the Apple
+	// per-section multi-select flag. Let the recipient pick more than one option;
+	// where a channel allows one pick only, a good candidate to remove.
+	Multiple param.Opt[bool] `json:"multiple,omitzero"`
+	// Aliases: Section title. Group: Lists and pickers. Usage: Map it to the Apple
+	// list picker section title. Name a group of options; drop it where a channel has
+	// no sections.
+	Title param.Opt[string] `json:"title,omitzero"`
+	paramObj
+}
+
+func (r StlListSectionParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlListSectionParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlListSectionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties ID, Title are required.
+type StlListSectionItemParam struct {
+	// Aliases: none. Group: Lists and pickers. Usage: Send it back as the answer when
+	// the option is picked. Keep it on every channel that has lists.
+	ID string `json:"id" api:"required"`
+	// Aliases: Item title. Group: Lists and pickers. Usage: Map it to the option's
+	// text. Name the option; never remove it.
+	Title string `json:"title" api:"required"`
+	// Aliases: Item image. Group: Lists and pickers. Usage: Map it to the Apple list
+	// picker item image (60×60 pt, 180 px @3x). Show a picture beside the option; drop
+	// it on Viber.
+	Image param.Opt[string] `json:"image,omitzero" format:"uri"`
+	// Aliases: Item subtitle. Group: Lists and pickers. Usage: Map it to the WhatsApp
+	// list row description (72 characters) or the Apple list picker item subtitle. Add
+	// a second line to the option; drop it on Viber.
+	Subtitle param.Opt[string] `json:"subtitle,omitzero"`
+	paramObj
+}
+
+func (r StlListSectionItemParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlListSectionItemParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlListSectionItemParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Message template, Templates. Group: Approved templates and free-form
+// messages. Usage: Map it to the channel's template object where one exists
+// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
+// free-form channels read only its variables. Leave it out for a free-form
+// message.
+type StlTemplate struct {
+	// Aliases: Template category. Group: Approved templates and free-form messages.
+	// Usage: Map it to the template category for review, and check category-only
+	// features against it (a carousel is marketing only; a location header is utility
+	// and marketing only). Drop it on free-form channels.
+	//
+	// Any of "marketing", "utility", "authentication".
+	Category StlTemplateCategory `json:"category"`
+	// Aliases: Template name. Group: Approved templates and free-form messages. Usage:
+	// Map it to the template name when submitting for approval. Not used on free-form
+	// channels; drop it there.
+	Name string `json:"name"`
+	// Aliases: Variables. Group: Approved templates and free-form messages. Usage:
+	// Read it to find each {{name}} in the text and its example value; send the
+	// examples for template review and fill the real values at send time. Keep it on
+	// every channel that sends personalized text.
+	Variables map[string]StlTemplateVariable `json:"variables"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Category    respjson.Field
+		Name        respjson.Field
+		Variables   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlTemplate) RawJSON() string { return r.JSON.raw }
+func (r *StlTemplate) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this StlTemplate to a StlTemplateParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// StlTemplateParam.Overrides()
+func (r StlTemplate) ToParam() StlTemplateParam {
+	return param.Override[StlTemplateParam](json.RawMessage(r.RawJSON()))
+}
+
+// Aliases: Template category. Group: Approved templates and free-form messages.
+// Usage: Map it to the template category for review, and check category-only
+// features against it (a carousel is marketing only; a location header is utility
+// and marketing only). Drop it on free-form channels.
+type StlTemplateCategory string
+
+const (
+	StlTemplateCategoryMarketing      StlTemplateCategory = "marketing"
+	StlTemplateCategoryUtility        StlTemplateCategory = "utility"
+	StlTemplateCategoryAuthentication StlTemplateCategory = "authentication"
+)
+
+type StlTemplateVariable struct {
+	// Aliases: Sample value. Group: Approved templates and free-form messages. Usage:
+	// Send it as the variable's sample for template review, and show it in previews.
+	// Not needed on free-form channels.
+	Example string `json:"example" api:"required"`
+	// Aliases: Fallback value, Saved value. Group: Approved templates and free-form
+	// messages. Usage: Fill the variable with it when a send gives no value, so the
+	// variable is optional; a send that gives one overrides it. Leave it out to make
+	// every send give a value.
+	Default string `json:"default"`
+	// Aliases: Format, Validation, Regex. Group: Approved templates and free-form
+	// messages. Usage: Refuse a send whose value for the variable does not match this
+	// regular expression, which is not anchored: write ^ and $ to match the whole
+	// value. The example and the default must match it. Only for a variable standing
+	// for text; a file's address, a coordinate or a date-time has its own format.
+	Pattern string `json:"pattern"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Example     respjson.Field
+		Default     respjson.Field
+		Pattern     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r StlTemplateVariable) RawJSON() string { return r.JSON.raw }
+func (r *StlTemplateVariable) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Aliases: Message template, Templates. Group: Approved templates and free-form
+// messages. Usage: Map it to the channel's template object where one exists
+// (WhatsApp; Viber in Russia, Ukraine and Belarus) to submit for approval;
+// free-form channels read only its variables. Leave it out for a free-form
+// message.
+type StlTemplateParam struct {
+	// Aliases: Template name. Group: Approved templates and free-form messages. Usage:
+	// Map it to the template name when submitting for approval. Not used on free-form
+	// channels; drop it there.
+	Name param.Opt[string] `json:"name,omitzero"`
+	// Aliases: Template category. Group: Approved templates and free-form messages.
+	// Usage: Map it to the template category for review, and check category-only
+	// features against it (a carousel is marketing only; a location header is utility
+	// and marketing only). Drop it on free-form channels.
+	//
+	// Any of "marketing", "utility", "authentication".
+	Category StlTemplateCategory `json:"category,omitzero"`
+	// Aliases: Variables. Group: Approved templates and free-form messages. Usage:
+	// Read it to find each {{name}} in the text and its example value; send the
+	// examples for template review and fill the real values at send time. Keep it on
+	// every channel that sends personalized text.
+	Variables map[string]StlTemplateVariableParam `json:"variables,omitzero"`
+	paramObj
+}
+
+func (r StlTemplateParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlTemplateParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlTemplateParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The property Example is required.
+type StlTemplateVariableParam struct {
+	// Aliases: Sample value. Group: Approved templates and free-form messages. Usage:
+	// Send it as the variable's sample for template review, and show it in previews.
+	// Not needed on free-form channels.
+	Example string `json:"example" api:"required"`
+	// Aliases: Fallback value, Saved value. Group: Approved templates and free-form
+	// messages. Usage: Fill the variable with it when a send gives no value, so the
+	// variable is optional; a send that gives one overrides it. Leave it out to make
+	// every send give a value.
+	Default param.Opt[string] `json:"default,omitzero"`
+	// Aliases: Format, Validation, Regex. Group: Approved templates and free-form
+	// messages. Usage: Refuse a send whose value for the variable does not match this
+	// regular expression, which is not anchored: write ^ and $ to match the whole
+	// value. The example and the default must match it. Only for a variable standing
+	// for text; a file's address, a coordinate or a date-time has its own format.
+	Pattern param.Opt[string] `json:"pattern,omitzero"`
+	paramObj
+}
+
+func (r StlTemplateVariableParam) MarshalJSON() (data []byte, err error) {
+	type shadow StlTemplateVariableParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *StlTemplateVariableParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Template response for v3 API
 type Template struct {
 	// Which customer owns this — the key's own, or the profile named in x-profile-id.
@@ -319,11 +3296,14 @@ type Template struct {
 	// needs the template approved for that channel, and MMS needs an attachment, from
 	// media_urls or the template's mms body.
 	Channels []string `json:"channels" api:"nullable"`
+	// legacy for a template with a definition, or content for one written as content
+	// (STL)
+	ContentFormat string `json:"content_format"`
 	// When the template was created
 	CreatedAt time.Time `json:"created_at" format:"date-time"`
-	// Complete definition of a message template including header, body, footer, and
-	// buttons
-	Definition TemplateDefinition `json:"definition" api:"nullable"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnion `json:"definition" api:"nullable"`
 	// Whether the template is published and active
 	IsPublished bool `json:"is_published"`
 	// Template language code (e.g., en_US)
@@ -337,11 +3317,23 @@ type Template struct {
 	// Template status: DRAFT, PENDING, APPROVED, REJECTED, PAUSED, DISABLED or
 	// REVOKED. A template created with submit_for_review: false starts as DRAFT and
 	// stays there until it is submitted.
+	//
+	// Describes what the template sends, as do channels and variables: while an edit
+	// of an approved template is in review, or after it was rejected, the template
+	// stays APPROVED and keeps sending its approved content, and GET
+	// /v3/templates/{id} lists the edit in versions.
 	Status string `json:"status"`
 	// When the template was last updated
 	UpdatedAt time.Time `json:"updated_at" api:"nullable" format:"date-time"`
 	// Template variables for personalization
 	Variables []string `json:"variables" api:"nullable"`
+	// The template's versions, newest first, with the content of each and its review
+	// on each channel: the latest version, each older one a channel still needs (it
+	// sends it, or its newest review is there) with only those channels, and the draft
+	// when it was not submitted or was edited since. GET /v3/templates/{id}?version=
+	// lists that version alone. A legacy template keeps no earlier versions, so it
+	// lists one, number 1: the template as it is now.
+	Versions []TemplateVersion `json:"versions"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		CustomerID          respjson.Field
@@ -352,6 +3344,7 @@ type Template struct {
 		AutoReplySender     respjson.Field
 		Category            respjson.Field
 		Channels            respjson.Field
+		ContentFormat       respjson.Field
 		CreatedAt           respjson.Field
 		Definition          respjson.Field
 		IsPublished         respjson.Field
@@ -361,6 +3354,7 @@ type Template struct {
 		Status              respjson.Field
 		UpdatedAt           respjson.Field
 		Variables           respjson.Field
+		Versions            respjson.Field
 		ExtraFields         map[string]respjson.Field
 		raw                 string
 	} `json:"-"`
@@ -740,8 +3734,40 @@ func (r *TemplateButtonPropsParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Where a template stands on one channel.
+type TemplateChannelStatus struct {
+	// The channel: sms, whatsapp, rcs or mms
+	Channel string `json:"channel"`
+	// Why the channel is not approved, when a reason was given
+	Reason string `json:"reason" api:"nullable"`
+	// APPROVED while the channel sends the template. Otherwise where its review
+	// stands: PENDING while it is in review, REJECTED once it was rejected, REVOKED
+	// when an approval was withdrawn, or the state WhatsApp reports for the template
+	// (PAUSED, DISABLED, DELETED and the like).
+	Status string `json:"status"`
+	// When the channel's status was last decided
+	UpdatedAt time.Time `json:"updated_at" format:"date-time"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Channel     respjson.Field
+		Reason      respjson.Field
+		Status      respjson.Field
+		UpdatedAt   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r TemplateChannelStatus) RawJSON() string { return r.JSON.raw }
+func (r *TemplateChannelStatus) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Complete definition of a message template including header, body, footer, and
-// buttons
+// buttons (the legacy definition). Legacy definitions are deprecated and stop
+// being accepted on 1 March 2027; write templates as STL (an object with
+// `stlVersion`).
 type TemplateDefinition struct {
 	// Body section of a message template.
 	//
@@ -793,7 +3819,9 @@ func (r TemplateDefinition) ToParam() TemplateDefinitionParam {
 }
 
 // Complete definition of a message template including header, body, footer, and
-// buttons
+// buttons (the legacy definition). Legacy definitions are deprecated and stop
+// being accepted on 1 March 2027; write templates as STL (an object with
+// `stlVersion`).
 //
 // The property Body is required.
 type TemplateDefinitionParam struct {
@@ -1072,6 +4100,119 @@ func (r TemplateHeaderLocationParam) MarshalJSON() (data []byte, err error) {
 	return param.MarshalObject(r, (*shadow)(&r))
 }
 func (r *TemplateHeaderLocationParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// A template as GET /v3/templates lists it: where it stands on each channel,
+// without its versions.
+type TemplateListItem struct {
+	// Which customer owns this — the key's own, or the profile named in x-profile-id.
+	// Says whose resource this is, which the resource's own id does not.
+	CustomerID string `json:"customer_id" api:"required" format:"uuid"`
+	// Unique template identifier
+	ID string `json:"id" format:"uuid"`
+	// Which consent keyword this template answers, when it is one of Sent's
+	// auto-replies: OPT_IN, OPT_OUT, HELP, or OTHER for a customer-defined keyword.
+	// Null for an ordinary template, and omitted from the response, so its presence is
+	// the answer to "is this an auto-reply".
+	//
+	// Deliberately not required, unlike CustomerId, even though the same "no single
+	// mapper" argument applies: NJsonSchema publishes a C# required member in the
+	// schema's required array, so the contract would have advertised a field this
+	// response omits for every ordinary template, and a generated client could refuse
+	// the common case. A compile-time guard is not worth a wrong published contract.
+	// Every mapping site sets it explicitly, and TemplateResponseSchemaTests pins the
+	// field as optional so it cannot be reintroduced.
+	AutoReplyAction string `json:"auto_reply_action" api:"nullable"`
+	// Where the auto-reply applies, with auto_reply_number_type and auto_reply_sender:
+	// the channel (sms, whatsapp, rcs), on sms narrowed to one number type or one of
+	// the account's own numbers. All absent: the whole account. Read-only here; set in
+	// the dashboard.
+	AutoReplyChannel    string `json:"auto_reply_channel" api:"nullable"`
+	AutoReplyNumberType string `json:"auto_reply_number_type" api:"nullable"`
+	AutoReplySender     string `json:"auto_reply_sender" api:"nullable"`
+	// Template category: MARKETING, UTILITY, AUTHENTICATION
+	Category string `json:"category"`
+	// Where the template stands on each channel it was submitted for, in canonical
+	// order (sms, whatsapp, rcs, mms). A channel sends the template only while its
+	// entry is APPROVED, whatever status says of the template as a whole. Empty for a
+	// template that was never submitted. GET /v3/templates/{id} has it per version, in
+	// versions.
+	ChannelStatuses []TemplateChannelStatus `json:"channel_statuses"`
+	// The channels this template's definition can render on, in canonical order: sms,
+	// whatsapp, rcs, mms.
+	//
+	// Derived from the definition's body, mirroring each channel's send-time fallback
+	// chain, so a channel is listed only when a real body would be produced for it:
+	// SMS reads sms ?? multiChannel, WhatsApp reads whatsapp ?? multiChannel, and RCS
+	// and MMS read rcs ?? multiChannel ?? sms and mms ?? multiChannel ?? sms. A
+	// multiChannel body therefore reports all four, and the extra SMS fallback is why
+	// an sms/whatsapp pair reports RCS and MMS too.
+	//
+	// This says what the content can render on, not what may be sent: sending also
+	// needs the template approved for that channel, and MMS needs an attachment, from
+	// media_urls or the template's mms body.
+	Channels []string `json:"channels" api:"nullable"`
+	// legacy for a template with a definition, or content for one written as content
+	// (STL)
+	ContentFormat string `json:"content_format"`
+	// When the template was created
+	CreatedAt time.Time `json:"created_at" format:"date-time"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnion `json:"definition" api:"nullable"`
+	// Whether the template is published and active
+	IsPublished bool `json:"is_published"`
+	// Template language code (e.g., en_US)
+	Language string `json:"language"`
+	// Template display name
+	Name string `json:"name"`
+	// The template's slug: a stable, URL-safe name a send can use in place of the id
+	// (template.slug on POST /v3/messages). Given at creation from the name and never
+	// changed.
+	Slug string `json:"slug" api:"nullable"`
+	// Template status: DRAFT, PENDING, APPROVED, REJECTED, PAUSED, DISABLED or
+	// REVOKED. A template created with submit_for_review: false starts as DRAFT and
+	// stays there until it is submitted.
+	//
+	// Describes what the template sends, as do channels and variables: while an edit
+	// of an approved template is in review, or after it was rejected, the template
+	// stays APPROVED and keeps sending its approved content, and GET
+	// /v3/templates/{id} lists the edit in versions.
+	Status string `json:"status"`
+	// When the template was last updated
+	UpdatedAt time.Time `json:"updated_at" api:"nullable" format:"date-time"`
+	// Template variables for personalization
+	Variables []string `json:"variables" api:"nullable"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		CustomerID          respjson.Field
+		ID                  respjson.Field
+		AutoReplyAction     respjson.Field
+		AutoReplyChannel    respjson.Field
+		AutoReplyNumberType respjson.Field
+		AutoReplySender     respjson.Field
+		Category            respjson.Field
+		ChannelStatuses     respjson.Field
+		Channels            respjson.Field
+		ContentFormat       respjson.Field
+		CreatedAt           respjson.Field
+		Definition          respjson.Field
+		IsPublished         respjson.Field
+		Language            respjson.Field
+		Name                respjson.Field
+		Slug                respjson.Field
+		Status              respjson.Field
+		UpdatedAt           respjson.Field
+		Variables           respjson.Field
+		ExtraFields         map[string]respjson.Field
+		raw                 string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r TemplateListItem) RawJSON() string { return r.JSON.raw }
+func (r *TemplateListItem) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -1360,12 +4501,88 @@ func (r *TemplateVariablePropsParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// One version of a template.
+type TemplateVersion struct {
+	// For a template written as content (STL): the content of the channels that have
+	// their own, by channel. A channel not listed uses definition. Omitted when there
+	// is none.
+	ChannelDefinitions map[string]AnyTemplateDefinitionUnion `json:"channel_definitions" api:"nullable"`
+	// The review on each channel, in canonical order: sms, whatsapp, rcs, mms. A
+	// channel whose content did not change is not reviewed again and stays on its
+	// older version, which is listed too.
+	Channels []TemplateVersionChannel `json:"channels"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnion `json:"definition" api:"nullable"`
+	// DRAFT for an edit not submitted yet, PENDING while it is in review, APPROVED
+	// once at least one channel approved it, REJECTED when no channel approved it or
+	// is reviewing it, or SUPERSEDED when a newer version replaced it before it was
+	// decided. A legacy template's is the template's own status.
+	Status string `json:"status"`
+	// When it was submitted for review. Null for a draft, and for a legacy template,
+	// which does not record it.
+	SubmittedAt time.Time `json:"submitted_at" api:"nullable" format:"date-time"`
+	// 1 for the first version, counting up
+	Version int64 `json:"version"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ChannelDefinitions respjson.Field
+		Channels           respjson.Field
+		Definition         respjson.Field
+		Status             respjson.Field
+		SubmittedAt        respjson.Field
+		Version            respjson.Field
+		ExtraFields        map[string]respjson.Field
+		raw                string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r TemplateVersion) RawJSON() string { return r.JSON.raw }
+func (r *TemplateVersion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The review of one version of a template on one channel.
+type TemplateVersionChannel struct {
+	// The channel: sms, whatsapp, rcs or mms
+	Channel string `json:"channel"`
+	// Whether this is the version the channel sends, when it sends: approved there and
+	// not stopped by Meta. Whether the account can send on the channel (an active
+	// sender) is not part of it
+	Live bool `json:"live"`
+	// Why the channel is not approved, when a reason was given
+	Reason string `json:"reason" api:"nullable"`
+	// PENDING, APPROVED, REJECTED, REVOKED when an approval was withdrawn, SUPERSEDED
+	// when a newer version replaced it before a decision, or the state WhatsApp
+	// reports for the template (PAUSED, DISABLED, DELETED and the like)
+	Status string `json:"status"`
+	// When the channel was decided, or submitted while it is in review
+	UpdatedAt time.Time `json:"updated_at" format:"date-time"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Channel     respjson.Field
+		Live        respjson.Field
+		Reason      respjson.Field
+		Status      respjson.Field
+		UpdatedAt   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r TemplateVersionChannel) RawJSON() string { return r.JSON.raw }
+func (r *TemplateVersionChannel) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // A paginated list of templates.
 type TemplatesList struct {
 	// Pagination metadata for list responses
 	Pagination PaginationMeta `json:"pagination"`
 	// The templates on this page.
-	Templates []Template `json:"templates"`
+	Templates []TemplateListItem `json:"templates"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Pagination  respjson.Field
@@ -1405,9 +4622,13 @@ type TemplateNewParams struct {
 	SubmitForReview param.Opt[bool]   `json:"submit_for_review,omitzero"`
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	// Complete definition of a message template including header, body, footer, and
-	// buttons
-	Definition TemplateDefinitionParam `json:"definition,omitzero"`
+	// STL documents of channels that send content of their own instead of definition,
+	// by channel name (for example sms). Only with an STL definition; a null value
+	// gives that channel nothing of its own.
+	ChannelDefinitions map[string]any `json:"channel_definitions,omitzero"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnionParam `json:"definition,omitzero"`
 	paramObj
 }
 
@@ -1420,8 +4641,20 @@ func (r *TemplateNewParams) UnmarshalJSON(data []byte) error {
 }
 
 type TemplateGetParams struct {
+	// The one version to return in versions, a number from 1. Without it, the latest
+	// version and each older one a channel still needs. A legacy template has version
+	// 1 only.
+	Version    param.Opt[int64]  `query:"version,omitzero" json:"-"`
 	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
+}
+
+// URLQuery serializes [TemplateGetParams]'s query parameters as `url.Values`.
+func (r TemplateGetParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
 }
 
 type TemplateUpdateParams struct {
@@ -1440,9 +4673,13 @@ type TemplateUpdateParams struct {
 	SubmitForReview param.Opt[bool]   `json:"submit_for_review,omitzero"`
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
-	// Complete definition of a message template including header, body, footer, and
-	// buttons
-	Definition TemplateDefinitionParam `json:"definition,omitzero"`
+	// STL documents of channels that send content of their own instead of definition,
+	// by channel name (for example sms). STL templates only; a null value takes that
+	// channel's own document away.
+	ChannelDefinitions map[string]any `json:"channel_definitions,omitzero"`
+	// What a template sends: a legacy definition, or an STL document (an object with
+	// `stlVersion`).
+	Definition AnyTemplateDefinitionUnionParam `json:"definition,omitzero"`
 	paramObj
 }
 
