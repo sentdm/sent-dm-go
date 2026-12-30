@@ -594,8 +594,9 @@ type ChannelSMSNewParams struct {
 	// "10DLC".
 	NumberType ChannelSMSNewParamsNumberType `json:"number_type,omitzero" api:"required"`
 	// The sender's identity where the caller chooses it. Required when number_type is
-	// ALPHANUMERIC; optional for carrier-assigned types, which are procured
-	// afterwards.
+	// ALPHANUMERIC, with at least one letter; optional for carrier-assigned types,
+	// which are procured afterwards. A number is accepted only when this account
+	// already holds it.
 	SenderValue param.Opt[string] `json:"sender_value,omitzero"`
 	// ISO 3166-1 alpha-2 country the sender operates in. Required on
 	// `POST /v3/channels/sms`. On `POST /v3/channels/{channel}/{country}/{type}` the

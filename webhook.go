@@ -2167,6 +2167,10 @@ type WebhookResponse struct {
 	// /v3/webhooks/{id}/events).
 	ConsecutiveFailures int64     `json:"consecutive_failures"`
 	CreatedAt           time.Time `json:"created_at" format:"date-time"`
+	// The agent that created this webhook, or null when no agent did, which includes
+	// every webhook from before this was recorded. Read-only, and only a label: it
+	// does not limit the events the webhook receives.
+	CreatedByAgentID string `json:"created_by_agent_id" api:"nullable" format:"uuid"`
 	// Customer that owns the webhook. An inherited webhook belongs to the
 	// organization, even when a sender profile reads it.
 	CustomerID   string              `json:"customer_id" format:"uuid"`
@@ -2201,6 +2205,7 @@ type WebhookResponse struct {
 		AgentID                  respjson.Field
 		ConsecutiveFailures      respjson.Field
 		CreatedAt                respjson.Field
+		CreatedByAgentID         respjson.Field
 		CustomerID               respjson.Field
 		DisplayName              respjson.Field
 		EndpointURL              respjson.Field
@@ -2402,12 +2407,14 @@ func (r *WebhookUpdateParams) UnmarshalJSON(data []byte) error {
 
 type WebhookListParams struct {
 	// Only the webhooks of this Sent agent.
-	AgentID    param.Opt[string] `query:"agent_id,omitzero" format:"uuid" json:"-"`
-	IsActive   param.Opt[bool]   `query:"is_active,omitzero" json:"-"`
-	Search     param.Opt[string] `query:"search,omitzero" json:"-"`
-	Page       param.Opt[int64]  `query:"page,omitzero" json:"-"`
-	PageSize   param.Opt[int64]  `query:"page_size,omitzero" json:"-"`
-	XProfileID param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	AgentID param.Opt[string] `query:"agent_id,omitzero" format:"uuid" json:"-"`
+	// Only webhooks this agent created. Use `none` for webhooks no agent created.
+	CreatedByAgentID param.Opt[string] `query:"created_by_agent_id,omitzero" json:"-"`
+	IsActive         param.Opt[bool]   `query:"is_active,omitzero" json:"-"`
+	Search           param.Opt[string] `query:"search,omitzero" json:"-"`
+	Page             param.Opt[int64]  `query:"page,omitzero" json:"-"`
+	PageSize         param.Opt[int64]  `query:"page_size,omitzero" json:"-"`
+	XProfileID       param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
 	paramObj
 }
 
