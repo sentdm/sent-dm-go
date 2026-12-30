@@ -63,7 +63,22 @@ func NewTemplateService(opts ...option.RequestOption) (r TemplateService) {
 // the next version submitted. An STL document that is not valid answers 400
 // VALIDATION_001 with `details` keyed by the path inside it (for example
 // `definition.buttons.0.url`, or `channel_definitions.sms.body` for a channel's
-// own).
+// own). `created_by_agent_id` in the answer is read-only and not a request field:
+// Sent sets it to the deployed agent whose conversation creates the template (or
+// to the agent the Composer is building), and to null for anyone else. It is a
+// label, not a limit: every agent of the account can see and use every template.
+//
+// To create an auto-reply, the fixed answer to a keyword a contact sends, set
+// `auto_reply_action` and give `auto_reply_keywords`. A template created without
+// `auto_reply_action` is an ordinary one: it never answers a keyword, whatever its
+// name or text says, and cannot be turned into an auto-reply afterwards. An
+// auto-reply takes a legacy `definition` only (for example
+// `{"body": {"multiChannel": {"type": "text", "template": "We are open 9 to 5."}}}`),
+// its text cannot use variables, and it is reviewed by Sent on every channel once
+// submitted and answers only when approved. Left without `name` it is called
+// `Auto-Reply (ACTION)`, for example `Auto-Reply (HELP)`, and left without
+// `category` it is `UTILITY`. The advice below to write templates as STL is not
+// for auto-replies yet.
 //
 // Legacy definitions are deprecated and stop being accepted on 1 March 2027; write
 // templates as STL (an object with `stlVersion`). A request whose `definition` is
@@ -87,8 +102,9 @@ func (r *TemplateService) New(ctx context.Context, params TemplateNewParams, opt
 // `content_format: content`), `definition` is the STL document, null until a
 // version is approved. `versions` lists the latest version and each older one a
 // channel still needs, newest first, with its content and its review on each
-// channel: `live` says which version a channel sends. An edit not submitted yet is
-// listed as `DRAFT`. The `version` query parameter returns that version alone in
+// channel: `live` says which version a channel sends, and `reviewer` who a channel
+// in review is waiting on (`meta` or `sent`). An edit not submitted yet is listed
+// as `DRAFT`. The `version` query parameter returns that version alone in
 // `versions` (404 when the template has no such version, 400 for a number below
 // 1). A legacy template keeps no earlier versions and lists the current one as
 // version 1. Example:
@@ -108,10 +124,11 @@ func (r *TemplateService) Get(ctx context.Context, id string, params TemplateGet
 }
 
 // Updates an existing template's name, category, language, definition, or submits
-// it for review. While a legacy template is in review (status PENDING, or any
-// channel awaiting a verdict) its definition, category and language are frozen and
-// a resubmission is refused — those requests answer 409 CONFLICT_006. The display
-// name stays editable throughout.
+// it for review. `created_by_agent_id` is read-only: no update changes it. While a
+// legacy template is in review (status PENDING, or any channel awaiting a verdict)
+// its definition, category and language are frozen and a resubmission is refused —
+// those requests answer 409 CONFLICT_006. The display name stays editable
+// throughout.
 //
 // A legacy template's `definition`, `category` and `language` are editable only
 // from status DRAFT, REJECTED or APPROVED. An edit to any of them on a legacy
@@ -122,12 +139,14 @@ func (r *TemplateService) Get(ctx context.Context, id string, params TemplateGet
 // answers 200, but opens no review and does not move the status — only the
 // reviewer can reinstate it.
 //
-// For legacy templates, save edits first and request review separately.
-// `submit_for_review: true` submits the stored version and can return 200 without
-// applying other edits. Changes to approved content take effect immediately.
-// Channels in re-review stop sending until approved again. A requested
-// AUTHENTICATION category becomes UTILITY when the new or retained definition has
-// a header.
+// For DRAFT and REJECTED legacy templates, save edits first and request review
+// separately. `submit_for_review: true` submits the stored version and can return
+// 200 without applying other edits. A change to the `definition`, `category` or
+// `language` of an APPROVED legacy template is always submitted for review, also
+// without `submit_for_review`: the template stops sending until it is approved
+// again. An edit that cannot be submitted is refused, and the template keeps
+// sending what was approved. A requested AUTHENTICATION category becomes UTILITY
+// when the new or retained definition has a header.
 //
 // Protected onboarding templates can return 400 BUSINESS*030. Legacy display names
 // reserve the `sent*` prefix.
@@ -179,7 +198,10 @@ func (r *TemplateService) Update(ctx context.Context, id string, params Template
 // `channel_statuses` says where it stands on each channel it was submitted for;
 // `definition` is what the template sends now, null for a template written as
 // content (STL) until a version is approved. `GET /v3/templates/{id}` has its
-// versions and their content.
+// versions and their content. `created_by_agent_id` lists the templates one agent
+// created; `created_by_agent_id=none` lists the templates no agent created. Every
+// caller, a deployed agent included, lists and can use every template of its
+// account; the filter only narrows the list.
 func (r *TemplateService) List(ctx context.Context, params TemplateListParams, opts ...option.RequestOption) (res *pagination.TemplatesPage[TemplateListItem], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
@@ -205,7 +227,10 @@ func (r *TemplateService) List(ctx context.Context, params TemplateListParams, o
 // `channel_statuses` says where it stands on each channel it was submitted for;
 // `definition` is what the template sends now, null for a template written as
 // content (STL) until a version is approved. `GET /v3/templates/{id}` has its
-// versions and their content.
+// versions and their content. `created_by_agent_id` lists the templates one agent
+// created; `created_by_agent_id=none` lists the templates no agent created. Every
+// caller, a deployed agent included, lists and can use every template of its
+// account; the filter only narrows the list.
 func (r *TemplateService) ListAutoPaging(ctx context.Context, params TemplateListParams, opts ...option.RequestOption) *pagination.TemplatesPageAutoPager[TemplateListItem] {
 	return pagination.NewTemplatesPageAutoPager(r.List(ctx, params, opts...))
 }
@@ -3275,11 +3300,14 @@ type Template struct {
 	AutoReplyAction string `json:"auto_reply_action" api:"nullable"`
 	// Where the auto-reply applies, with auto_reply_number_type and auto_reply_sender:
 	// the channel (sms, whatsapp, rcs), on sms narrowed to one number type or one of
-	// the account's own numbers. All absent: the whole account. Read-only here; set in
-	// the dashboard.
-	AutoReplyChannel    string `json:"auto_reply_channel" api:"nullable"`
-	AutoReplyNumberType string `json:"auto_reply_number_type" api:"nullable"`
-	AutoReplySender     string `json:"auto_reply_sender" api:"nullable"`
+	// the account's own numbers. All absent: the whole account. Set when the
+	// auto-reply is created, and fixed after.
+	AutoReplyChannel string `json:"auto_reply_channel" api:"nullable"`
+	// The words that trigger the auto-reply, in upper case. Omitted for an ordinary
+	// template, like auto_reply_action.
+	AutoReplyKeywords   []string `json:"auto_reply_keywords" api:"nullable"`
+	AutoReplyNumberType string   `json:"auto_reply_number_type" api:"nullable"`
+	AutoReplySender     string   `json:"auto_reply_sender" api:"nullable"`
 	// Template category: MARKETING, UTILITY, AUTHENTICATION
 	Category string `json:"category"`
 	// The channels this template's definition can render on, in canonical order: sms,
@@ -3301,6 +3329,10 @@ type Template struct {
 	ContentFormat string `json:"content_format"`
 	// When the template was created
 	CreatedAt time.Time `json:"created_at" format:"date-time"`
+	// The agent that created this template, or null when every agent of the account
+	// can use it. Read-only: set by Sent when a deployed agent, or the Composer for
+	// the agent it builds, creates the template, and never changed afterwards.
+	CreatedByAgentID string `json:"created_by_agent_id" api:"nullable" format:"uuid"`
 	// What a template sends: a legacy definition, or an STL document (an object with
 	// `stlVersion`).
 	Definition AnyTemplateDefinitionUnion `json:"definition" api:"nullable"`
@@ -3340,12 +3372,14 @@ type Template struct {
 		ID                  respjson.Field
 		AutoReplyAction     respjson.Field
 		AutoReplyChannel    respjson.Field
+		AutoReplyKeywords   respjson.Field
 		AutoReplyNumberType respjson.Field
 		AutoReplySender     respjson.Field
 		Category            respjson.Field
 		Channels            respjson.Field
 		ContentFormat       respjson.Field
 		CreatedAt           respjson.Field
+		CreatedByAgentID    respjson.Field
 		Definition          respjson.Field
 		IsPublished         respjson.Field
 		Language            respjson.Field
@@ -3740,6 +3774,10 @@ type TemplateChannelStatus struct {
 	Channel string `json:"channel"`
 	// Why the channel is not approved, when a reason was given
 	Reason string `json:"reason" api:"nullable"`
+	// Who a channel in review is waiting on: meta once it was submitted to Meta, or
+	// sent for Sent's own review. Null for a channel not in review, and for WhatsApp
+	// while it was not submitted to Meta
+	Reviewer string `json:"reviewer" api:"nullable"`
 	// APPROVED while the channel sends the template. Otherwise where its review
 	// stands: PENDING while it is in review, REJECTED once it was rejected, REVOKED
 	// when an approval was withdrawn, or the state WhatsApp reports for the template
@@ -3751,6 +3789,7 @@ type TemplateChannelStatus struct {
 	JSON struct {
 		Channel     respjson.Field
 		Reason      respjson.Field
+		Reviewer    respjson.Field
 		Status      respjson.Field
 		UpdatedAt   respjson.Field
 		ExtraFields map[string]respjson.Field
@@ -4126,11 +4165,14 @@ type TemplateListItem struct {
 	AutoReplyAction string `json:"auto_reply_action" api:"nullable"`
 	// Where the auto-reply applies, with auto_reply_number_type and auto_reply_sender:
 	// the channel (sms, whatsapp, rcs), on sms narrowed to one number type or one of
-	// the account's own numbers. All absent: the whole account. Read-only here; set in
-	// the dashboard.
-	AutoReplyChannel    string `json:"auto_reply_channel" api:"nullable"`
-	AutoReplyNumberType string `json:"auto_reply_number_type" api:"nullable"`
-	AutoReplySender     string `json:"auto_reply_sender" api:"nullable"`
+	// the account's own numbers. All absent: the whole account. Set when the
+	// auto-reply is created, and fixed after.
+	AutoReplyChannel string `json:"auto_reply_channel" api:"nullable"`
+	// The words that trigger the auto-reply, in upper case. Omitted for an ordinary
+	// template, like auto_reply_action.
+	AutoReplyKeywords   []string `json:"auto_reply_keywords" api:"nullable"`
+	AutoReplyNumberType string   `json:"auto_reply_number_type" api:"nullable"`
+	AutoReplySender     string   `json:"auto_reply_sender" api:"nullable"`
 	// Template category: MARKETING, UTILITY, AUTHENTICATION
 	Category string `json:"category"`
 	// Where the template stands on each channel it was submitted for, in canonical
@@ -4158,6 +4200,10 @@ type TemplateListItem struct {
 	ContentFormat string `json:"content_format"`
 	// When the template was created
 	CreatedAt time.Time `json:"created_at" format:"date-time"`
+	// The agent that created this template, or null when every agent of the account
+	// can use it. Read-only: set by Sent when a deployed agent, or the Composer for
+	// the agent it builds, creates the template, and never changed afterwards.
+	CreatedByAgentID string `json:"created_by_agent_id" api:"nullable" format:"uuid"`
 	// What a template sends: a legacy definition, or an STL document (an object with
 	// `stlVersion`).
 	Definition AnyTemplateDefinitionUnion `json:"definition" api:"nullable"`
@@ -4190,6 +4236,7 @@ type TemplateListItem struct {
 		ID                  respjson.Field
 		AutoReplyAction     respjson.Field
 		AutoReplyChannel    respjson.Field
+		AutoReplyKeywords   respjson.Field
 		AutoReplyNumberType respjson.Field
 		AutoReplySender     respjson.Field
 		Category            respjson.Field
@@ -4197,6 +4244,7 @@ type TemplateListItem struct {
 		Channels            respjson.Field
 		ContentFormat       respjson.Field
 		CreatedAt           respjson.Field
+		CreatedByAgentID    respjson.Field
 		Definition          respjson.Field
 		IsPublished         respjson.Field
 		Language            respjson.Field
@@ -4339,6 +4387,9 @@ type TemplateRefParam struct {
 	Slug param.Opt[string] `json:"slug,omitzero"`
 	// Values by variable name. Omit or leave blank to use a configured default.
 	// Missing media slots are required only when all resolved channels are WhatsApp.
+	// At most 100 values of up to 4,096 characters each, and 32,768 characters over
+	// all names and values. A value is inserted as it is: a placeholder written inside
+	// one is sent as text.
 	Parameters map[string]string `json:"parameters,omitzero"`
 	paramObj
 }
@@ -4553,6 +4604,10 @@ type TemplateVersionChannel struct {
 	Live bool `json:"live"`
 	// Why the channel is not approved, when a reason was given
 	Reason string `json:"reason" api:"nullable"`
+	// Who a channel in review is waiting on: meta once it was submitted to Meta, or
+	// sent for Sent's own review. Null for a channel not in review, and for WhatsApp
+	// while it was not submitted to Meta
+	Reviewer string `json:"reviewer" api:"nullable"`
 	// PENDING, APPROVED, REJECTED, REVOKED when an approval was withdrawn, SUPERSEDED
 	// when a newer version replaced it before a decision, or the state WhatsApp
 	// reports for the template (PAUSED, DISABLED, DELETED and the like)
@@ -4564,6 +4619,7 @@ type TemplateVersionChannel struct {
 		Channel     respjson.Field
 		Live        respjson.Field
 		Reason      respjson.Field
+		Reviewer    respjson.Field
 		Status      respjson.Field
 		UpdatedAt   respjson.Field
 		ExtraFields map[string]respjson.Field
@@ -4599,8 +4655,25 @@ func (r *TemplatesList) UnmarshalJSON(data []byte) error {
 }
 
 type TemplateNewParams struct {
+	// Makes this template an auto-reply: the category of keyword it answers. `OPT_OUT`
+	// (STOP), `OPT_IN` (START), `HELP`, or `OTHER` for keywords of your own. Leave it
+	// out for an ordinary template, which never answers a keyword. Set at creation
+	// only. An auto-reply is written as a legacy `definition`, not an STL document,
+	// and its text cannot use variables: a keyword supplies no values.
+	AutoReplyAction param.Opt[string] `json:"auto_reply_action,omitzero"`
+	// Where the auto-reply applies: `sms`, `whatsapp` or `rcs`. Left out, it answers
+	// on the whole account. Set at creation only. Only with `auto_reply_action`.
+	AutoReplyChannel param.Opt[string] `json:"auto_reply_channel,omitzero"`
+	// Narrows an `sms` auto-reply to one type of number: `SHORT_CODE`,
+	// `SHORT_CODE_SHARED`, `TOLL_FREE`, `TEN_DLC`, `LOCAL`, `NATIONAL` or `MOBILE`.
+	// Only with `auto_reply_channel` `sms`.
+	AutoReplyNumberType param.Opt[string] `json:"auto_reply_number_type,omitzero"`
+	// Narrows an `sms` auto-reply to one number or short code the account holds (for
+	// example `+15550100200`). Only with `auto_reply_channel` `sms`.
+	AutoReplySender param.Opt[string] `json:"auto_reply_sender,omitzero"`
 	// Template category: MARKETING, UTILITY, AUTHENTICATION (optional, auto-detected
-	// if not provided) When nonblank, use MARKETING, UTILITY or AUTHENTICATION.
+	// if not provided; an auto-reply is UTILITY) When nonblank, use MARKETING, UTILITY
+	// or AUTHENTICATION.
 	Category param.Opt[string] `json:"category,omitzero"`
 	// Reserved after trimming, ignoring case: from-org-template,
 	// from-inherited-template, from-agent and from-mcp.
@@ -4608,7 +4681,8 @@ type TemplateNewParams struct {
 	// Template language code (e.g., en_US) (optional, auto-detected if not provided)
 	Language param.Opt[string] `json:"language,omitzero"`
 	// Template display name (optional). When omitted or blank, a name is generated
-	// from the template's content. It can be changed afterwards with PUT
+	// from the template's content, and an auto-reply is called `Auto-Reply (ACTION)`,
+	// for example `Auto-Reply (HELP)`. It can be changed afterwards with PUT
 	// /v3/templates/{id}. Up to 255 characters after trimming.
 	Name param.Opt[string] `json:"name,omitzero"`
 	// Create this template automatically on every sender profile of the organization,
@@ -4622,6 +4696,15 @@ type TemplateNewParams struct {
 	SubmitForReview param.Opt[bool]   `json:"submit_for_review,omitzero"`
 	IdempotencyKey  param.Opt[string] `header:"Idempotency-Key,omitzero" json:"-"`
 	XProfileID      param.Opt[string] `header:"x-profile-id,omitzero" format:"uuid" json:"-"`
+	// The words that trigger the auto-reply (for example `["HOURS", "OPEN"]`), matched
+	// on the whole message in any case. Required unless `auto_reply_channel` is given
+	// with `OPT_OUT`, `OPT_IN` or `HELP`, which then default to their standard words.
+	// On the whole account those standard words belong to Sent's default replies,
+	// which are added first when the account has none yet: edit the default with
+	// `PUT /v3/templates/{id}` to change what it says, or give words of your own here.
+	// Letters, digits, spaces, hyphens and underscores, up to 50 characters each and
+	// 500 together. Only with `auto_reply_action`.
+	AutoReplyKeywords []string `json:"auto_reply_keywords,omitzero"`
 	// STL documents of channels that send content of their own instead of definition,
 	// by channel name (for example sms). Only with an STL definition; a null value
 	// gives that channel nothing of its own.
@@ -4694,6 +4777,10 @@ func (r *TemplateUpdateParams) UnmarshalJSON(data []byte) error {
 type TemplateListParams struct {
 	// Optional category filter: MARKETING, UTILITY, AUTHENTICATION
 	Category param.Opt[string] `query:"category,omitzero" json:"-"`
+	// Optional creator filter: an agent id lists the templates that agent created;
+	// `none` lists the templates no agent created, which every agent of the account
+	// can use.
+	CreatedByAgentID param.Opt[string] `query:"created_by_agent_id,omitzero" json:"-"`
 	// Accepted and ignored. It used to filter on the welcome-playground marker inside
 	// a template's LOB details; that filter is gone and nothing reads this value, so
 	// sending it neither narrows nor widens the result. Retained only so a client
