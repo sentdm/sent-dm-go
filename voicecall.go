@@ -404,12 +404,12 @@ type CallLeg struct {
 	Cost float64 `json:"cost" format:"decimal"`
 	// The currency of the cost: USD
 	Currency string `json:"currency"`
-	// inbound for the caller's leg to your number, outbound for a leg placed on your
-	// behalf
+	// inbound for the caller's leg (to your number, or from your app user on a call to
+	// a phone), outbound for a leg placed on your behalf
 	Direction string `json:"direction"`
 	// The phone number the leg reached, in E.164 format: your number for the inbound
-	// leg, the number dialed for an outbound one. Null for a leg to one of your app
-	// users or a room
+	// leg, the number dialed for an outbound one. Null for a leg to or from one of
+	// your app users, or to a room
 	Number string `json:"number" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
