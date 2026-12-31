@@ -148,12 +148,13 @@ func TestWebhookListWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.Webhooks.List(context.TODO(), sentdm.WebhookListParams{
-		AgentID:    sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
-		IsActive:   sentdm.Bool(true),
-		Page:       sentdm.Int(1),
-		PageSize:   sentdm.Int(1),
-		Search:     sentdm.String("search"),
-		XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
+		AgentID:          sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
+		CreatedByAgentID: sentdm.String("created_by_agent_id"),
+		IsActive:         sentdm.Bool(true),
+		Page:             sentdm.Int(1),
+		PageSize:         sentdm.Int(1),
+		Search:           sentdm.String("search"),
+		XProfileID:       sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 	})
 	if err != nil {
 		var apierr *sentdm.Error

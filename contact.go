@@ -100,9 +100,9 @@ func (r *ContactService) Update(ctx context.Context, id string, params ContactUp
 	return res, err
 }
 
-// Lists contacts by search term and channel. A nonblank `phone` selects a single
-// contact instead, bypassing those filters and paging. An unmatched phone
-// returns 404.
+// Lists contacts by search term, channel and the agent that created them. A
+// nonblank `phone` selects a single contact instead, bypassing those filters and
+// paging. An unmatched phone returns 404.
 func (r *ContactService) List(ctx context.Context, params ContactListParams, opts ...option.RequestOption) (res *pagination.ContactsPage[ContactResponse], err error) {
 	var raw *http.Response
 	if !param.IsOmitted(params.XProfileID) {
@@ -123,9 +123,9 @@ func (r *ContactService) List(ctx context.Context, params ContactListParams, opt
 	return res, nil
 }
 
-// Lists contacts by search term and channel. A nonblank `phone` selects a single
-// contact instead, bypassing those filters and paging. An unmatched phone
-// returns 404.
+// Lists contacts by search term, channel and the agent that created them. A
+// nonblank `phone` selects a single contact instead, bypassing those filters and
+// paging. An unmatched phone returns 404.
 func (r *ContactService) ListAutoPaging(ctx context.Context, params ContactListParams, opts ...option.RequestOption) *pagination.ContactsPageAutoPager[ContactResponse] {
 	return pagination.NewContactsPageAutoPager(r.List(ctx, params, opts...))
 }
@@ -315,6 +315,9 @@ type ContactResponse struct {
 	CountryCode string `json:"country_code"`
 	// When the contact was created
 	CreatedAt time.Time `json:"created_at" format:"date-time"`
+	// The agent that created this contact, or null when no agent is recorded, which
+	// includes every contact from before this was recorded. Read-only.
+	CreatedByAgentID string `json:"created_by_agent_id" api:"nullable" format:"uuid"`
 	// Which customer owns this — the key's own, or the profile named in x-profile-id.
 	// Says whose resource this is, which the resource's own id does not.
 	CustomerID string `json:"customer_id" format:"uuid"`
@@ -351,6 +354,7 @@ type ContactResponse struct {
 		AvailableChannels   respjson.Field
 		CountryCode         respjson.Field
 		CreatedAt           respjson.Field
+		CreatedByAgentID    respjson.Field
 		CustomerID          respjson.Field
 		DefaultChannel      respjson.Field
 		FormatE164          respjson.Field
@@ -444,6 +448,9 @@ func (r *ContactUpdateParams) UnmarshalJSON(data []byte) error {
 type ContactListParams struct {
 	// Optional channel filter (sms, whatsapp)
 	Channel param.Opt[string] `query:"channel,omitzero" json:"-"`
+	// Only contacts this agent created. Use `none` for contacts with no agent
+	// recorded.
+	CreatedByAgentID param.Opt[string] `query:"created_by_agent_id,omitzero" json:"-"`
 	// Optional phone number filter (alternative to list view)
 	Phone param.Opt[string] `query:"phone,omitzero" json:"-"`
 	// Optional search term for filtering contacts
