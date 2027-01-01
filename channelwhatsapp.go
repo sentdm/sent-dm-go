@@ -150,6 +150,9 @@ type WhatsappChannel struct {
 	// this rather than on reason. Omitted while ACTIVE. Read-only; when nothing more
 	// specific is known it is the generic reason for the status.
 	ReasonCode string `json:"reason_code" api:"nullable"`
+	// The WhatsApp sender's UUID, usable in agent channels.sender_ids. Omitted where
+	// nothing is stored yet, as in a sandbox answer.
+	SenderID string `json:"sender_id" api:"nullable" format:"uuid"`
 	// The organization's recorded solution for a shared account. Null for its own
 	// account.
 	SolutionID string `json:"solution_id" api:"nullable"`
@@ -166,6 +169,7 @@ type WhatsappChannel struct {
 		PhoneNumberID   respjson.Field
 		Reason          respjson.Field
 		ReasonCode      respjson.Field
+		SenderID        respjson.Field
 		SolutionID      respjson.Field
 		Status          respjson.Field
 		WabaID          respjson.Field

@@ -117,12 +117,13 @@ func TestContactListWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.Contacts.List(context.TODO(), sentdm.ContactListParams{
-		Channel:    sentdm.String("channel"),
-		Page:       sentdm.Int(1),
-		PageSize:   sentdm.Int(1),
-		Phone:      sentdm.String("phone"),
-		Search:     sentdm.String("search"),
-		XProfileID: sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
+		Channel:          sentdm.String("channel"),
+		CreatedByAgentID: sentdm.String("created_by_agent_id"),
+		Page:             sentdm.Int(1),
+		PageSize:         sentdm.Int(1),
+		Phone:            sentdm.String("phone"),
+		Search:           sentdm.String("search"),
+		XProfileID:       sentdm.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
 	})
 	if err != nil {
 		var apierr *sentdm.Error

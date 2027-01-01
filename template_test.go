@@ -28,8 +28,13 @@ func TestTemplateNewWithOptionalParams(t *testing.T) {
 		option.WithAPIKey("My API Key"),
 	)
 	_, err := client.Templates.New(context.TODO(), sentdm.TemplateNewParams{
-		AutoCreateForSp: sentdm.Bool(false),
-		Category:        sentdm.String("MARKETING"),
+		AutoCreateForSp:     sentdm.Bool(false),
+		AutoReplyAction:     param.Null[string](),
+		AutoReplyChannel:    param.Null[string](),
+		AutoReplyKeywords:   []string{"string"},
+		AutoReplyNumberType: param.Null[string](),
+		AutoReplySender:     param.Null[string](),
+		Category:            sentdm.String("MARKETING"),
 		ChannelDefinitions: map[string]any{
 			"foo": map[string]any{},
 		},
@@ -514,6 +519,7 @@ func TestTemplateListWithOptionalParams(t *testing.T) {
 	)
 	_, err := client.Templates.List(context.TODO(), sentdm.TemplateListParams{
 		Category:            sentdm.String("category"),
+		CreatedByAgentID:    sentdm.String("created_by_agent_id"),
 		IsWelcomePlayground: sentdm.Bool(true),
 		Page:                sentdm.Int(1),
 		PageSize:            sentdm.Int(1),
